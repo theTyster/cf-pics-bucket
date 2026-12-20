@@ -305,10 +305,12 @@ export default function PhotoViewer({
           <ul className="flex flex-col gap-3">
             {comments.map((comment) => (
               <li key={comment.id} className="flex items-start justify-between gap-2 text-base">
-                <p className="leading-relaxed">
-                  <span className="text-foil">{comment.authorName}</span>{" "}
-                  {comment.body}
-                </p>
+                {/* Name on its own line, the comment under it: run together they
+                    read as one sentence ("Ty loved this"). */}
+                <div className="min-w-0 leading-relaxed">
+                  <p className="text-sm font-semibold text-foil">{comment.authorName}</p>
+                  <p className="whitespace-pre-wrap break-words">{comment.body}</p>
+                </div>
                 {comment.canDelete && (
                   <button
                     type="button"
