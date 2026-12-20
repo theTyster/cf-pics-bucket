@@ -198,20 +198,13 @@ export default function UploadButton({ onUploaded }: { onUploaded: (photo: Photo
         </div>
       )}
 
-      {uploading ? (
+      {uploading && (
         <p aria-live="polite" className="text-base leading-relaxed text-chalk-dim">
           Keep this page open and the screen on until it finishes.
           {videosLeft > 0 && ` ${videosLeft} ${videosLeft === 1 ? "video" : "videos"} still to go; videos take longest.`}
           {reading && !active && ` Reading ${reading.name}…`}
           {failed.length > 0 && ` ${failed.length} didn't go through so far.`}
         </p>
-      ) : (
-        queue.length === 0 && (
-          <p className="text-base leading-relaxed text-chalk-dim">
-            On an iPhone, pick about 20 photos at a time, or a few videos. After you tap the check, the
-            phone gets them ready first and shows nothing while it does.
-          </p>
-        )
       )}
 
       {active && (
