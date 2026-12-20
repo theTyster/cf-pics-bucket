@@ -46,24 +46,28 @@ body {
    they land on. A sunk well plus a full hairline is what makes a box read as
    "type here" to someone who is not looking for it. */
 input[type="text"],
-input[type="password"] {
+input[type="password"],
+textarea {
   background: var(--color-ink-sunk);
   color: var(--color-chalk);
   border: 1px solid var(--color-rule);
   border-radius: 2px;
 }
 
-input::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: var(--color-chalk-dim);
 }
 
-input:focus {
+input:focus,
+textarea:focus {
   border-color: var(--color-foil);
 }
 
 /* Pointer focus gets the border change alone; keyboard focus keeps the ring
    from :focus-visible below. */
-input:focus:not(:focus-visible) {
+input:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -84,6 +88,10 @@ input:focus:not(:focus-visible) {
 /* A full-screen layer (the photo viewer) marks itself with `data-modal`; while
    one is open the page behind it must not scroll. Done here rather than by
    setting a style on <body> from a component. */
+html:has([data-modal]),
 body:has([data-modal]) {
   overflow: hidden;
+  /* Stops a swipe that runs off the end of the viewer from dragging the album
+     underneath along with it. */
+  overscroll-behavior: none;
 }

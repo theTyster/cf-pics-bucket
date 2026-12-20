@@ -15,6 +15,7 @@ import { mediaAlt } from "@/lib/media";
 import { appendComment, removeComment, useComments } from "@/lib/commentsStore";
 import { setPhotoFlag } from "@/lib/albumStore";
 import { setStoredName, useStoredName } from "@/lib/storedName";
+import { useVisibleArea } from "@/lib/viewportStore";
 import { site } from "@/site.config";
 
 export default function PhotoViewer({
@@ -44,6 +45,11 @@ export default function PhotoViewer({
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
   const [fullLoaded, setFullLoaded] = useState(false);
   const [flagging, setFlagging] = useState(false);
+  // The name is typed once and remembered; after that it is a line of text with
+  // a way to change it, not a field in the way of every comment.
+  const [editingName, setEditingName] = useState(false);
+  const area = useVisibleArea();
+  const typing = area.keyboardOpen;
 
   // The viewer covers the whole screen, so Escape has to get you out, and the
   // arrows move between photos. The close button takes focus when the viewer
@@ -55,7 +61,7 @@ export default function PhotoViewer({
       return;
     }
     // Arrows inside a text field move the caret, not the photo.
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     if (e.key === "ArrowLeft" && prevPhoto) onNavigate(prevPhoto.id);
     else if (e.key === "ArrowRight" && nextPhoto) onNavigate(nextPhoto.id);
   }
@@ -139,9 +145,13 @@ export default function PhotoViewer({
       data-modal
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className="fixed inset-0 z-50 flex flex-col bg-ink outline-none"
+      // Sized to the visible area, not the page: with the keyboard up the
+      // viewer shrinks to sit above it, so the photo and the comment box stay
+      // in view and the album behind never shows through.
+      style={area.height > 0 ? { top: area.offsetTop, height: area.height } : undefined}
+      className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col overflow-hidden bg-ink outline-none"
     >
-      <div className="flex items-center justify-between px-4 py-3">
+      <div className={`flex items-center justify-between px-4 ${typing ? "py-1" : "py-3"}`}>
         <button
           type="button"
           autoFocus
@@ -182,7 +192,7 @@ export default function PhotoViewer({
       </div>
 
       <div
-        className="relative flex flex-1 items-center justify-center overflow-hidden"
+        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden"
         // Swipe-to-navigate would fight the scrub bar, so a video is driven by
         // its own controls plus the arrows and the keyboard.
         onTouchStart={isVideo ? undefined : handleTouchStart}
@@ -249,12 +259,16 @@ export default function PhotoViewer({
         )}
       </div>
 
-      <div className="max-h-[42vh] overflow-y-auto border-t border-rule bg-ink-raised px-4 pb-4 pt-3">
-        {photo.uploaderName && (
+      <div
+        className={`shrink-0 overflow-y-auto overscroll-contain border-t border-rule bg-ink-raised px-4 pb-3 pt-3 ${
+          typing ? "max-h-[60%]" : "max-h-[45%]"
+        }`}
+      >
+        {photo.uploaderName && !typing && (
           <p className="mb-3 text-base text-chalk-dim">Shared by {photo.uploaderName}</p>
         )}
 
-        {!isVideo && site.slideshow.enabled && (
+        {!isVideo && site.slideshow.enabled && !typing && (
           <button
             type="button"
             onClick={handleToggleFlag}
@@ -280,9 +294,13 @@ export default function PhotoViewer({
         {commentsStatus === "loading" ? (
           <p className="py-2 text-base text-chalk-dim">Loading comments…</p>
         ) : comments.length === 0 ? (
-          <p className="py-2 text-base leading-relaxed text-chalk-dim">
-            {site.slideshow.enabled ? site.slideshow.emptyComments : "No comments yet."}
-          </p>
+          // The long nudge steps aside while someone is typing: the keyboard
+          // has already taken half the screen.
+          !typing && (
+            <p className="py-2 text-base leading-relaxed text-chalk-dim">
+              {site.slideshow.enabled ? site.slideshow.emptyComments : "No comments yet."}
+            </p>
+          )
         ) : (
           <ul className="flex flex-col gap-3">
             {comments.map((comment) => (
@@ -307,32 +325,57 @@ export default function PhotoViewer({
           </ul>
         )}
 
-        <form onSubmit={handleAddComment} className="mt-4 flex flex-col gap-2">
-          <input
-            type="text"
-            aria-label="Your name"
-            placeholder="Your name"
-            value={authorName}
-            onChange={(e) => setStoredName(e.target.value)}
-            className="px-3 py-2 text-base"
-          />
-          <div className="flex gap-2">
+        <form onSubmit={handleAddComment} className="mt-3 flex flex-col gap-2">
+          {authorName.trim() && !editingName ? (
+            <p className="text-base text-chalk-dim">
+              Commenting as <span className="text-chalk">{authorName.trim()}</span>{" "}
+              <button
+                type="button"
+                onClick={() => setEditingName(true)}
+                className="underline underline-offset-4"
+              >
+                change
+              </button>
+            </p>
+          ) : (
             <input
               type="text"
-              aria-label="Your comment"
-              placeholder={site.slideshow.enabled ? site.slideshow.commentPlaceholder : "Add a comment…"}
-              value={commentBody}
-              onChange={(e) => setCommentBody(e.target.value)}
-              className="flex-1 px-3 py-2 text-base"
+              aria-label="Your name"
+              placeholder="Your name (typed once, remembered)"
+              autoComplete="given-name"
+              value={authorName}
+              onChange={(e) => setStoredName(e.target.value)}
+              // Typing the first letter must not swap the field out from under
+              // the keyboard, so the field stays for as long as it has focus.
+              onFocus={() => setEditingName(true)}
+              onBlur={() => setEditingName(false)}
+              className="w-full px-3 py-2 text-base"
             />
-            <button
-              type="submit"
-              disabled={posting || !authorName.trim() || !commentBody.trim()}
-              className="rounded-sm bg-foil px-4 py-2 text-base font-semibold text-ink disabled:bg-foil-deep disabled:text-ink/60"
-            >
-              Post
-            </button>
-          </div>
+          )}
+          <textarea
+            aria-label="Your comment"
+            placeholder={site.slideshow.enabled ? site.slideshow.commentPlaceholder : "Add a comment…"}
+            rows={2}
+            enterKeyHint="send"
+            value={commentBody}
+            onChange={(e) => setCommentBody(e.target.value)}
+            // Return sends, the way a message does; Shift+Return still makes a
+            // new line on a real keyboard.
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+            className="w-full resize-none px-3 py-2 text-base leading-snug"
+          />
+          <button
+            type="submit"
+            disabled={posting || !authorName.trim() || !commentBody.trim()}
+            className="w-full rounded-sm bg-foil px-4 py-3 text-base font-semibold text-ink disabled:bg-foil-deep disabled:text-ink/60"
+          >
+            {posting ? "Posting…" : "Post comment"}
+          </button>
         </form>
       </div>
     </div>
