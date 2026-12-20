@@ -100,6 +100,16 @@ export default function Page() {
     return <LoginScreen onSuccess={loadFirstPage} />;
   }
 
+  // Who is signed in decides the first screen (the album, or "who are you?"),
+  // so wait for it instead of showing the album and then swapping it out.
+  if (!session.loaded && !session.failed) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center text-lg text-chalk-dim">
+        Opening the album…
+      </div>
+    );
+  }
+
   if (switching || needsToPick(session)) {
     return (
       <WhoScreen
@@ -117,9 +127,13 @@ export default function Page() {
     // The selection bar is fixed to the bottom of the screen, so the album needs
     // room underneath it or the last row of photos sits behind it, unreachable.
     <div className={`min-h-dvh ${selectionMode ? "pb-24" : ""}`} onKeyDown={handleKeyDown}>
-      <header className="sticky top-0 z-10 bg-ink">
-        <div className="flex items-baseline justify-between border-b border-rule px-4 py-3">
-          <h1 className="font-display text-xl font-light">
+      {/* Pinned to the top only where there is height to spare: on a phone
+          turned sideways a pinned header would cover most of the album. */}
+      <header className="top-0 z-10 bg-ink [@media(min-height:520px)]:sticky">
+        {/* Wraps onto two lines on the narrowest phones instead of pushing the
+            page wider than the screen. */}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-rule px-4 py-3">
+          <h1 className="whitespace-nowrap font-display text-xl font-light">
             {site.wordmark.before} <span className="text-foil">{site.wordmark.mark}</span> {site.wordmark.after}
           </h1>
           {selectionMode ? (

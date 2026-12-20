@@ -54,7 +54,7 @@ export async function signIn(page: Page, options: { admin: boolean; name?: strin
 
   const who = page.getByRole("heading", { name: "Who are you?" });
   const album = page.getByRole("button", { name: "Select", exact: true });
-  await expect(who.or(album)).toBeVisible();
+  await expect(who.or(album)).toBeVisible({ timeout: 15_000 });
 
   if (await who.isVisible()) {
     if (options.name) {
@@ -67,7 +67,7 @@ export async function signIn(page: Page, options: { admin: boolean; name?: strin
       await page.getByRole("button", { name: "Guest", exact: true }).click();
     }
   }
-  await expect(album).toBeVisible();
+  await expect(album).toBeVisible({ timeout: 15_000 });
 }
 
 export async function addPhoto(page: Page): Promise<void> {
