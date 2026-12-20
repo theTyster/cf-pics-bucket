@@ -1,6 +1,6 @@
 import type { Env } from "./env";
 import { origKey } from "./media";
-import { EXIF_HEAD_BYTES, readTakenAt } from "../../shared/takenAt";
+import { EXIF_HEAD_BYTES, inspectTakenAt } from "../../shared/takenAt";
 
 // Photos stored before the album sorted by capture time have `taken_source`
 // NULL: nobody has looked inside the file yet. The originals are kept exactly
@@ -25,9 +25,19 @@ export async function backfillTakenAt(env: Env): Promise<void> {
     await Promise.all(
       results.map(async ({ id, kind }) => {
         let takenAt: number | null = null;
+        // What was found when there is no time, kept in `taken_source` after
+        // "upload:" so a photo that stayed at its upload time says why.
+        let note = "video";
         if (kind !== "video") {
           const head = await env.PHOTOS.get(origKey(id), { range: { offset: 0, length: EXIF_HEAD_BYTES } });
-          if (head) takenAt = await readTakenAt(await head.arrayBuffer(), now);
+          if (!head) {
+            note = "file not found";
+          } else {
+            const bytes = await head.arrayBuffer();
+            const reading = await inspectTakenAt(bytes, now);
+            takenAt = reading.takenAt;
+            note = `${reading.note}; ${bytes.byteLength} bytes read`;
+          }
         }
         if (takenAt !== null) {
           await env.DB.prepare(
@@ -37,10 +47,10 @@ export async function backfillTakenAt(env: Env): Promise<void> {
             .run();
         } else {
           await env.DB.prepare(
-            `UPDATE photos SET taken_source = 'upload', taken_at = COALESCE(taken_at, created_at)
+            `UPDATE photos SET taken_source = ?, taken_at = COALESCE(taken_at, created_at)
               WHERE id = ? AND taken_source IS NULL`
           )
-            .bind(id)
+            .bind(`upload: ${note}`.slice(0, 120), id)
             .run();
         }
       })

@@ -37,8 +37,14 @@ export function exifTime(stamp: unknown, offset: unknown): number | null {
   return Number.isFinite(time) ? time : null;
 }
 
-/** The capture time in the first bytes of a photo, or null when it has none. */
-export async function readTakenAt(head: ArrayBuffer, now: number): Promise<number | null> {
+export interface TakenReading {
+  takenAt: number | null;
+  /** Why there is no time, in a few words; kept beside the photo so a miss can be understood later. */
+  note: string;
+}
+
+/** The capture time in the first bytes of a photo, with what was found when there is none. */
+export async function inspectTakenAt(head: ArrayBuffer, now: number): Promise<TakenReading> {
   try {
     // Loaded only when a photo is actually read, so nothing else waits on it
     // and a problem inside it can only ever cost this one answer.
@@ -47,13 +53,22 @@ export async function readTakenAt(head: ArrayBuffer, now: number): Promise<numbe
       pick: ["DateTimeOriginal", "CreateDate", "OffsetTimeOriginal", "OffsetTimeDigitized", "OffsetTime"],
       reviveValues: false,
     });
-    if (!tags) return null;
-    const time = exifTime(
-      tags.DateTimeOriginal ?? tags.CreateDate,
-      tags.OffsetTimeOriginal ?? tags.OffsetTimeDigitized ?? tags.OffsetTime,
-    );
-    return plausibleTakenAt(time, now);
-  } catch {
-    return null;
+    if (!tags) return { takenAt: null, note: "no exif tags" };
+    const stamp = tags.DateTimeOriginal ?? tags.CreateDate;
+    if (stamp === undefined) return { takenAt: null, note: `no date tag (${Object.keys(tags).join(",")})`.slice(0, 80) };
+    // Some builds hand the date back already turned into a Date.
+    const time =
+      stamp instanceof Date
+        ? stamp.getTime()
+        : exifTime(stamp, tags.OffsetTimeOriginal ?? tags.OffsetTimeDigitized ?? tags.OffsetTime);
+    const takenAt = plausibleTakenAt(time, now);
+    return takenAt !== null ? { takenAt, note: "ok" } : { takenAt: null, note: `unreadable date (${String(stamp)})`.slice(0, 80) };
+  } catch (err) {
+    return { takenAt: null, note: `error (${err instanceof Error ? err.message : String(err)})`.slice(0, 80) };
   }
+}
+
+/** The capture time in the first bytes of a photo, or null when it has none. */
+export async function readTakenAt(head: ArrayBuffer, now: number): Promise<number | null> {
+  return (await inspectTakenAt(head, now)).takenAt;
 }
