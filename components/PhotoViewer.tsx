@@ -17,6 +17,7 @@ import { setPhotoFlag } from "@/lib/albumStore";
 import { setStoredName, useStoredName } from "@/lib/storedName";
 import { useVisibleArea } from "@/lib/viewportStore";
 import { site } from "@/site.config";
+import ZoomLayer from "./ZoomLayer";
 
 export default function PhotoViewer({
   photos,
@@ -48,6 +49,9 @@ export default function PhotoViewer({
   // The name is typed once and remembered; after that it is a line of text with
   // a way to change it, not a field in the way of every comment.
   const [editingName, setEditingName] = useState(false);
+  // A tap on the photo opens it by itself for zooming. Swiping and the arrows
+  // stay with this view; the zoom view has neither.
+  const [zooming, setZooming] = useState(false);
   const area = useVisibleArea();
   const typing = area.keyboardOpen;
 
@@ -57,23 +61,30 @@ export default function PhotoViewer({
   // page behind is kept from scrolling by a rule in globals.css.
   function handleKeyDown(e: KeyboardEvent) {
     if (e.key === "Escape") {
-      onClose();
+      if (zooming) setZooming(false);
+      else onClose();
       return;
     }
     // Arrows inside a text field move the caret, not the photo.
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (zooming) return;
     if (e.key === "ArrowLeft" && prevPhoto) onNavigate(prevPhoto.id);
     else if (e.key === "ArrowRight" && nextPhoto) onNavigate(nextPhoto.id);
   }
 
   const touchStartX = useRef<number | null>(null);
+  // Set when a touch moved far enough to be a swipe, so the tap that some
+  // browsers still report at the end of it does not also open the zoom view.
+  const swiped = useRef(false);
   function handleTouchStart(e: React.TouchEvent) {
     touchStartX.current = e.touches[0].clientX;
+    swiped.current = false;
   }
   function handleTouchEnd(e: React.TouchEvent) {
     if (touchStartX.current === null) return;
     const delta = e.changedTouches[0].clientX - touchStartX.current;
     touchStartX.current = null;
+    if (Math.abs(delta) >= 10) swiped.current = true;
     if (Math.abs(delta) < 50) return;
     if (delta > 0 && prevPhoto) onNavigate(prevPhoto.id);
     if (delta < 0 && nextPhoto) onNavigate(nextPhoto.id);
@@ -248,7 +259,10 @@ export default function PhotoViewer({
             src={photoUrl(photo.id, "full")}
             alt={mediaAlt(photo)}
             onLoad={() => setFullLoaded(true)}
-            className="relative max-h-full max-w-full object-contain transition-opacity duration-300"
+            onClick={() => {
+              if (!swiped.current) setZooming(true);
+            }}
+            className="relative max-h-full max-w-full cursor-zoom-in object-contain transition-opacity duration-300"
             style={{ opacity: fullLoaded ? 1 : 0 }}
           />
         )}
@@ -393,6 +407,13 @@ export default function PhotoViewer({
           </button>
         </form>
       </div>
+      {zooming && !isVideo && (
+        <ZoomLayer
+          src={photoUrl(photo.id, "full")}
+          alt={mediaAlt(photo)}
+          onClose={() => setZooming(false)}
+        />
+      )}
     </div>
     </div>
   );
