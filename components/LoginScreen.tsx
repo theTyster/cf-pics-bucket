@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { login, ApiError } from "@/lib/api";
+import { site } from "@/site.config";
 
 export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   const [password, setPassword] = useState("");
@@ -29,10 +30,10 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
             with a gold star and an italic line under it. Everything past the
             rule is deliberately quiet. */}
         <h1 className="font-display text-[3rem] font-light leading-[0.95] tracking-tight">
-          <span className="block">Germany</span>
+          <span className="block">{site.title}</span>
           <span className="mt-3 block text-[1.5rem] italic leading-tight tracking-normal text-foil">
-            <span aria-hidden="true" className="not-italic">✦ </span>
-            Christmas 2026
+            <span aria-hidden="true" className="not-italic">{site.wordmark.mark} </span>
+            {site.subtitle}
           </span>
         </h1>
 
@@ -40,7 +41,7 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <label htmlFor="invite-password" className="text-lg leading-relaxed text-chalk-dim">
-            Enter the password to see the trip photos and add your own.
+            {site.loginPrompt}
           </label>
 
           <input

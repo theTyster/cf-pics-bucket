@@ -61,11 +61,11 @@ export function extensionFor(contentType: string): string {
 }
 
 // Guests download onto a phone that already holds a thousand IMG_4821.JPGs, so
-// name the file after the trip and the day it was shared. The id suffix
+// name the file after the album and the day it was shared. The id suffix
 // keeps two photos from the same day from colliding in the Downloads folder.
-export function downloadFilename(id: string, uploaded: Date, contentType: string): string {
+export function downloadFilename(slug: string, id: string, uploaded: Date, contentType: string): string {
   const day = uploaded.toISOString().slice(0, 10);
-  return `germany-trip-${day}-${id.slice(0, 6)}.${extensionFor(contentType)}`;
+  return `${slug}-${day}-${id.slice(0, 6)}.${extensionFor(contentType)}`;
 }
 
 export interface MediaRow {

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Karla } from "next/font/google";
+import { site } from "@/site.config";
 import "./globals.css";
 
 // Display face, used in exactly two places: the title on the sign-in screen
@@ -19,15 +20,14 @@ const karla = Karla({
 });
 
 export const metadata: Metadata = {
-  title: "Germany · Christmas 2026",
-  description: "Share and view photos from our Germany Christmas trip",
+  title: site.metaTitle,
+  description: site.description,
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  // Matches --color-ink so the phone's browser chrome blends into the page.
-  themeColor: "#101a15",
+  themeColor: site.themeColor,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

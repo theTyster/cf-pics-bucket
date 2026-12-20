@@ -1,5 +1,6 @@
 import type { Env } from "../../../_lib/env";
 import { errorJson } from "../../../_lib/json";
+import { siteSlug } from "../../../_lib/slideshow";
 import {
   downloadFilename,
   fullKey,
@@ -123,7 +124,7 @@ export const onRequestGet: PagesFunction<Env, "id"> = async ({ params, request, 
     // The whole point of the download button: one header decides the outcome, so
     // every platform saves the same bytes under the same name instead of each
     // doing its own thing with a long-press.
-    const filename = downloadFilename(id, object.uploaded, contentType);
+    const filename = downloadFilename(siteSlug(env), id, object.uploaded, contentType);
     headers.set("content-disposition", `attachment; filename="${filename}"`);
   }
 

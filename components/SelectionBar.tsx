@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { PhotoDTO } from "@/lib/api";
 import { canShareFiles, fetchFiles, planShare, saveViaLinks, shareFiles } from "@/lib/saveMedia";
 
@@ -13,45 +13,38 @@ export default function SelectionBar({
   selected,
   onCancel,
   onSaved,
+  onBusyChange,
 }: {
   selected: PhotoDTO[];
   onCancel: () => void;
   /** Drops the saved items from the selection; emptying it closes the bar. */
   onSaved: (ids: string[]) => void;
+  /** Tells the page while a save is mid-flight, so Escape leaves it alone. */
+  onBusyChange: (busy: boolean) => void;
 }) {
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [phase, setPhaseState] = useState<Phase>("idle");
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [message, setMessage] = useState<string | null>(null);
-  const readyRef = useRef<{ files: File[]; ids: string[] }>({ files: [], ids: [] });
+  // The files fetched for a share, stamped with the selection they were
+  // fetched for.
+  const [ready, setReady] = useState<{ key: string; files: File[]; ids: string[] } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const count = selected.length;
-  const busy = phase === "preparing" || phase === "saving";
   // The parent rebuilds `selected` on every render, so the ids are what
   // actually says whether the selection changed.
   const selectionKey = selected.map((photo) => photo.id).join(",");
 
   // Files fetched for one selection must never be handed to the share sheet
-  // after the guest has changed that selection.
-  useEffect(() => {
-    readyRef.current = { files: [], ids: [] };
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPhase("idle");
-  }, [selectionKey]);
+  // after the selection has changed. Rather than resetting state when it
+  // changes, "ready" simply stops counting unless its stamp still matches.
+  const shownPhase: Phase = phase === "ready" && ready?.key !== selectionKey ? "idle" : phase;
+  const busy = shownPhase === "preparing" || shownPhase === "saving";
 
-  useEffect(() => {
-    // Deliberately read at cleanup time, not at mount: the point is to abort
-    // whichever fetch is in flight when the bar goes away.
-    return () => abortRef.current?.abort();
-  }, []);
-
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !busy) onCancel();
-    }
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [onCancel, busy]);
+  function setPhase(next: Phase) {
+    setPhaseState(next);
+    onBusyChange(next === "preparing" || next === "saving");
+  }
 
   async function handleSave() {
     if (busy || count === 0) return;
@@ -66,7 +59,9 @@ export default function SelectionBar({
       setPhase("saving");
       await saveViaLinks(selected, controller.signal);
       abortRef.current = null;
-      if (!controller.signal.aborted) onSaved(selected.map((photo) => photo.id));
+      if (controller.signal.aborted) return;
+      setPhase("idle");
+      onSaved(selected.map((photo) => photo.id));
       return;
     }
 
@@ -81,6 +76,7 @@ export default function SelectionBar({
       await saveViaLinks([solo], controller.signal);
       abortRef.current = null;
       if (controller.signal.aborted) return;
+      setPhase("idle");
       setMessage("That one was too large to save with the others, so it downloaded on its own.");
       onSaved([solo.id]);
       return;
@@ -103,7 +99,7 @@ export default function SelectionBar({
       // those ids leave the selection — anything that failed stays ticked, so
       // tapping Save again retries exactly those.
       const failedIds = new Set(failed.map((photo) => photo.id));
-      readyRef.current = { files, ids: batch.filter((p) => !failedIds.has(p.id)).map((p) => p.id) };
+      setReady({ key: selectionKey, files, ids: batch.filter((p) => !failedIds.has(p.id)).map((p) => p.id) });
       if (failed.length > 0) setMessage(`${failed.length} didn't load.`);
       setPhase("ready");
     } catch (err) {
@@ -116,8 +112,8 @@ export default function SelectionBar({
   }
 
   async function handleShare() {
-    if (phase !== "ready") return;
-    const { files, ids } = readyRef.current;
+    if (shownPhase !== "ready" || !ready) return;
+    const { files, ids } = ready;
     setPhase("saving");
     try {
       const outcome = await shareFiles(files);
@@ -132,6 +128,8 @@ export default function SelectionBar({
       // A selection too big for one batch is not an error, it is a queue: the
       // saved items drop out and the bar comes back offering the remainder.
       setMessage(rest > 0 ? `${ids.length} saved. ${rest} to go — tap Save again.` : null);
+      setReady(null);
+      setPhase("idle");
       onSaved(ids);
     } catch {
       setPhase("ready");
@@ -146,9 +144,9 @@ export default function SelectionBar({
   }
 
   const status =
-    phase === "preparing"
+    shownPhase === "preparing"
       ? `Preparing ${progress.done} of ${progress.total}…`
-      : phase === "ready"
+      : shownPhase === "ready"
         ? "Ready"
         : count === 0
           ? "Nothing selected"
@@ -175,7 +173,7 @@ export default function SelectionBar({
           {status}
         </p>
 
-        {phase === "ready" ? (
+        {shownPhase === "ready" ? (
           <button
             type="button"
             onClick={handleShare}
@@ -190,7 +188,7 @@ export default function SelectionBar({
             disabled={busy || count === 0}
             className="whitespace-nowrap rounded-sm bg-foil px-5 py-3 text-base font-semibold text-ink disabled:bg-foil-deep disabled:text-ink/60"
           >
-            {phase === "saving" ? "Saving…" : count > 0 ? `Save ${count}` : "Save"}
+            {shownPhase === "saving" ? "Saving…" : count > 0 ? `Save ${count}` : "Save"}
           </button>
         )}
       </div>

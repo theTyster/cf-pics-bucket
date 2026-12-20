@@ -2,8 +2,17 @@ import type { Env } from "./env";
 
 // The one slideshow file. The underscore prefix keeps it clear of the
 // `${uuid}/` prefixes that photos and videos live under.
-export const SLIDESHOW_KEY = "_slideshow/Germany-Trip-Slideshow.pptx";
-export const SLIDESHOW_FILENAME = "Germany-Trip-Slideshow.pptx";
+export const SLIDESHOW_KEY = "_slideshow/slideshow.pptx";
+
+// Falls back to a plain name so a missing var never breaks a download.
+export function siteSlug(env: Env): string {
+  const slug = (env.SITE_SLUG ?? "").trim().replace(/[^a-z0-9-]/gi, "");
+  return slug || "album";
+}
+
+export function slideshowFilename(env: Env): string {
+  return `${siteSlug(env)}-slideshow.pptx`;
+}
 export const SLIDESHOW_CONTENT_TYPE =
   "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 // Under Cloudflare's 100 MB request cap, with room to spare.

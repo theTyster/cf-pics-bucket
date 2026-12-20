@@ -21,6 +21,12 @@
     // Uploads (R2 writes) are rejected after this date; viewing, commenting,
     // and deleting stay open. This is the cost bound for R2 — move this date
     // if the upload window needs to change, no code change needed.
-    "UPLOAD_DEADLINE": "2027-01-31T23:59:59Z"
+    "UPLOAD_DEADLINE": "2027-01-31T23:59:59Z",
+    // Short id used in download file names. Keep it the same as `slug` in
+    // site.config.ts.
+    "SITE_SLUG": "germany-trip",
+    // Countries that may open the site: home, plus where the trip goes.
+    // Empty means anywhere.
+    "ALLOWED_COUNTRIES": "US,DE,AT,CH"
   }
 }

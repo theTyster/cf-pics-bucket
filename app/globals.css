@@ -80,3 +80,10 @@ input:focus:not(:focus-visible) {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A full-screen layer (the photo viewer) marks itself with `data-modal`; while
+   one is open the page behind it must not scroll. Done here rather than by
+   setting a style on <body> from a component. */
+body:has([data-modal]) {
+  overflow: hidden;
+}

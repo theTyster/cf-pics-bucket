@@ -1,3 +1,4 @@
+import { site } from "@/site.config";
 import { downloadUrl, type PhotoDTO } from "./api";
 
 // Saving several items at once, without a second download path.
@@ -89,7 +90,7 @@ function filenameFrom(header: string | null, fallbackId: string): string {
   if (quoted) return quoted[1];
   const bare = /filename=([^;]+)/.exec(header ?? "");
   if (bare) return bare[1].trim();
-  return `germany-trip-${fallbackId.slice(0, 6)}`;
+  return `${site.slug}-${fallbackId.slice(0, 6)}`;
 }
 
 export interface FetchOutcome {

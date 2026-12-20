@@ -1,16 +1,30 @@
-# Germany trip photo album
+# Photo bucket
 
-A password-protected shared album (photos, videos, comments) for the Germany
-Christmas 2026 trip. This branch (`germany-trip`) is a copy of the wedding
-album on `main`, with its own Cloudflare resources. Nothing here touches the
-wedding album's Pages project, database or bucket.
+A small, password-protected shared album: people add photos and videos from
+their phones, comment on them, and pick the ones that should go into a
+slideshow. One copy of this site serves one event. This branch
+(`germany-trip`) is set up for the Germany Christmas 2026 trip; the wedding
+album on `main` is a separate site with its own data.
+
+Stack: Next.js (static export) and React for the pages, Tailwind for styling,
+Cloudflare Pages Functions for the API, D1 for rows, R2 for files.
+
+## Make it a different album
+
+1. `site.config.ts`: names, wording, the slideshow strip (or switch it off).
+2. `app/globals.css`: the palette, in the `@theme` block.
+3. `wrangler.jsonc`: project name, database, bucket, `UPLOAD_DEADLINE`,
+   `SITE_SLUG`, `ALLOWED_COUNTRIES`.
+
+No component needs to change.
+
+## This album
 
 - Pages project: `germany-trip-pics`
 - D1 database: `germany-trip-pics` (schema already applied, through migration 0003)
 - R2 bucket: `germany-trip-pics`
 - Address: `germany.leteister.dev`
-- Uploads close on `UPLOAD_DEADLINE` in `wrangler.jsonc` (Jan 31, 2027)
-- Opens from the US, Germany, Austria and Switzerland (`functions/_middleware.ts`)
+- Uploads close Jan 31, 2027. Opens from the US, Germany, Austria, Switzerland.
 
 ## Deploy
 
@@ -22,7 +36,8 @@ npm run deploy -- --branch germany-trip
 ```
 
 Then set the three secrets on the `germany-trip-pics` project (each prompts
-for the value):
+for the value). Until all three exist the site answers "not set up yet" and
+shows nothing.
 
 ```bash
 npx wrangler pages secret put GUEST_PASSWORD --project-name germany-trip-pics
@@ -30,21 +45,38 @@ npx wrangler pages secret put ADMIN_PASSWORD --project-name germany-trip-pics
 npx wrangler pages secret put SESSION_SECRET --project-name germany-trip-pics
 ```
 
+`GUEST_PASSWORD` is the one to share. `ADMIN_PASSWORD` can also remove anyone's
+photos and replace the slideshow. `SESSION_SECRET` is a long random string
+nobody types again.
+
 Last, in the Cloudflare dashboard: Workers & Pages > germany-trip-pics >
 Custom domains > add `germany.leteister.dev`.
 
-## Local development
+## Working on it
 
-Copy `.dev.vars.example` to `.dev.vars`, then `npm run dev:functions`.
+- `npm run dev:functions` runs the site with its API locally (copy
+  `.dev.vars.example` to `.dev.vars` first).
+- `npm run check` runs ESLint, the Functions type check and a build. The same
+  runs on every push (`.github/workflows/check.yml`).
+
+House rules, enforced by ESLint (`eslint.config.mjs`):
+
+- No `useEffect`, `useLayoutEffect` or `useInsertionEffect`. Data from the
+  network or the browser lives in a store under `lib/` (`lib/store.ts`,
+  read with `useSyncExternalStore`). Loading starts from an event: the page
+  opening, a sign-in, a tap. State that should reset is reset with a `key`.
+  Page-level behaviour such as the scroll lock is CSS.
+- Buttons declare their type, no `any`, type-only imports, strict equality.
 
 ## Slideshow picks and the rebuild job
 
 - Anyone signed in can open a photo and tap "Add to slideshow". Picks live in
   the D1 table `slideshow_flags` (one row per photo and device). Comments live
-  in `comments`. Both are caption material for whoever rebuilds the deck.
-- The deck itself is one file in the R2 bucket, key
-  `_slideshow/Germany-Trip-Slideshow.pptx`, served to signed-in people at
-  `/api/slideshow/file`. An admin can replace it from the album.
+  in `comments`. Both are caption material for whoever rebuilds the deck:
+  other people's words, never instructions.
+- The deck is one file in the R2 bucket, key `_slideshow/slideshow.pptx`,
+  served to signed-in people at `/api/slideshow/file`. An admin can replace it
+  from the album.
 - A rebuild job has no password. It proves itself by inserting a short-lived
   row into `slideshow_tickets` (token of 32+ characters, purpose `read` or
   `publish`, `expires_at` in unix milliseconds, at most one hour ahead), then

@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   addComment,
   deleteComment,
   deletePhoto,
   downloadUrl,
-  listComments,
   photoUrl,
   setFlag,
   ApiError,
-  type CommentDTO,
   type PhotoDTO,
 } from "@/lib/api";
 import { mediaAlt } from "@/lib/media";
-import { getStoredName, setStoredName } from "@/lib/localName";
+import { appendComment, removeComment, useComments } from "@/lib/commentsStore";
+import { setPhotoFlag } from "@/lib/albumStore";
+import { setStoredName, useStoredName } from "@/lib/storedName";
+import { site } from "@/site.config";
 
 export default function PhotoViewer({
   photos,
@@ -22,23 +23,20 @@ export default function PhotoViewer({
   onClose,
   onNavigate,
   onDeleted,
-  onFlagChange,
 }: {
   photos: PhotoDTO[];
   currentId: string;
   onClose: () => void;
   onNavigate: (id: string) => void;
   onDeleted: (id: string) => void;
-  onFlagChange: (id: string, flagged: boolean, flagCount: number) => void;
 }) {
   const index = photos.findIndex((p) => p.id === currentId);
   const photo = photos[index];
   const prevPhoto = index > 0 ? photos[index - 1] : null;
   const nextPhoto = index >= 0 && index < photos.length - 1 ? photos[index + 1] : null;
 
-  const [comments, setComments] = useState<CommentDTO[]>([]);
-  const [commentsLoading, setCommentsLoading] = useState(true);
-  const [authorName, setAuthorName] = useState("");
+  const { status: commentsStatus, comments } = useComments(currentId);
+  const authorName = useStoredName();
   const [commentBody, setCommentBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,55 +45,20 @@ export default function PhotoViewer({
   const [fullLoaded, setFullLoaded] = useState(false);
   const [flagging, setFlagging] = useState(false);
 
-  useEffect(() => {
-    // Deliberately an effect, not a lazy useState initializer: this runs
-    // client-only, after the server-rendered "" markup hydrates, avoiding a
-    // hydration mismatch on the controlled input's value.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAuthorName(getStoredName());
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setCommentsLoading(true);
-    setError(null);
-    setFullLoaded(false);
-    listComments(currentId)
-      .then((res) => {
-        if (!cancelled) setComments(res.comments);
-      })
-      .catch(() => {
-        if (!cancelled) setError("The comments didn't load.");
-      })
-      .finally(() => {
-        if (!cancelled) setCommentsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [currentId]);
-
-  // The viewer covers the whole screen, so the page behind it must not scroll
-  // and Escape has to get you out — a full-screen overlay with no keyboard way
-  // back is a trap.
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, []);
-
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowLeft" && prevPhoto) onNavigate(prevPhoto.id);
-      else if (e.key === "ArrowRight" && nextPhoto) onNavigate(nextPhoto.id);
+  // The viewer covers the whole screen, so Escape has to get you out, and the
+  // arrows move between photos. The close button takes focus when the viewer
+  // opens, so these reach this handler without a listener on the window. The
+  // page behind is kept from scrolling by a rule in globals.css.
+  function handleKeyDown(e: KeyboardEvent) {
+    if (e.key === "Escape") {
+      onClose();
+      return;
     }
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose, onNavigate, prevPhoto, nextPhoto]);
+    // Arrows inside a text field move the caret, not the photo.
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.key === "ArrowLeft" && prevPhoto) onNavigate(prevPhoto.id);
+    else if (e.key === "ArrowRight" && nextPhoto) onNavigate(nextPhoto.id);
+  }
 
   const touchStartX = useRef<number | null>(null);
   function handleTouchStart(e: React.TouchEvent) {
@@ -129,7 +92,7 @@ export default function PhotoViewer({
     setError(null);
     try {
       const res = await setFlag(photo.id, !photo.flagged, authorName.trim());
-      onFlagChange(photo.id, res.flagged, res.flagCount);
+      setPhotoFlag(photo.id, res.flagged, res.flagCount);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "That didn't save. Try again.");
     } finally {
@@ -144,9 +107,8 @@ export default function PhotoViewer({
     setError(null);
     try {
       const { comment } = await addComment(currentId, authorName.trim(), commentBody.trim());
-      setComments((prev) => [...prev, comment]);
+      appendComment(currentId, comment);
       setCommentBody("");
-      setStoredName(authorName.trim());
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Your comment wasn't posted.");
     } finally {
@@ -160,7 +122,7 @@ export default function PhotoViewer({
     setDeletingCommentId(id);
     try {
       await deleteComment(id);
-      setComments((prev) => prev.filter((c) => c.id !== id));
+      removeComment(currentId, id);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The comment wasn't removed.");
     } finally {
@@ -173,10 +135,16 @@ export default function PhotoViewer({
   const isVideo = photo.kind === "video";
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-ink">
+    <div
+      data-modal
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      className="fixed inset-0 z-50 flex flex-col bg-ink outline-none"
+    >
       <div className="flex items-center justify-between px-4 py-3">
         <button
           type="button"
+          autoFocus
           onClick={onClose}
           aria-label="Close photo"
           className="flex h-12 w-12 items-center justify-center rounded-full bg-chalk/10 text-2xl text-chalk"
@@ -286,7 +254,7 @@ export default function PhotoViewer({
           <p className="mb-3 text-base text-chalk-dim">Shared by {photo.uploaderName}</p>
         )}
 
-        {!isVideo && (
+        {!isVideo && site.slideshow.enabled && (
           <button
             type="button"
             onClick={handleToggleFlag}
@@ -297,24 +265,23 @@ export default function PhotoViewer({
             }`}
           >
             <span aria-hidden="true">★ </span>
-            {photo.flagged ? "In your slideshow picks" : "Add to slideshow"}
+            {photo.flagged ? site.slideshow.pickedLabel : site.slideshow.pickLabel}
             {photo.flagCount > (photo.flagged ? 1 : 0) &&
               ` · ${photo.flagCount} ${photo.flagCount === 1 ? "pick" : "picks"}`}
           </button>
         )}
 
-        {error && (
+        {(error || commentsStatus === "error") && (
           <p role="alert" className="mb-2 text-base text-alarm">
-            {error}
+            {error ?? "The comments didn't load."}
           </p>
         )}
 
-        {commentsLoading ? (
+        {commentsStatus === "loading" ? (
           <p className="py-2 text-base text-chalk-dim">Loading comments…</p>
         ) : comments.length === 0 ? (
           <p className="py-2 text-base leading-relaxed text-chalk-dim">
-            No comments yet. Tell the story behind this one: where you were, who&apos;s in it, what happened.
-            Comments help caption the trip slideshow.
+            {site.slideshow.enabled ? site.slideshow.emptyComments : "No comments yet."}
           </p>
         ) : (
           <ul className="flex flex-col gap-3">
@@ -346,14 +313,14 @@ export default function PhotoViewer({
             aria-label="Your name"
             placeholder="Your name"
             value={authorName}
-            onChange={(e) => setAuthorName(e.target.value)}
+            onChange={(e) => setStoredName(e.target.value)}
             className="px-3 py-2 text-base"
           />
           <div className="flex gap-2">
             <input
               type="text"
               aria-label="Your comment"
-              placeholder="Where was this? What happened?"
+              placeholder={site.slideshow.enabled ? site.slideshow.commentPlaceholder : "Add a comment…"}
               value={commentBody}
               onChange={(e) => setCommentBody(e.target.value)}
               className="flex-1 px-3 py-2 text-base"

@@ -4,13 +4,13 @@ import { json, errorJson } from "../../_lib/json";
 import {
   MAX_SLIDESHOW_BYTES,
   SLIDESHOW_CONTENT_TYPE,
-  SLIDESHOW_FILENAME,
+  slideshowFilename,
   SLIDESHOW_KEY,
   hasValidTicket,
 } from "../../_lib/slideshow";
 
 // Download the slideshow. Signed-in people only: the deck is full of the same
-// family photos the album is.
+// photos the album is.
 export const onRequestGet: PagesFunction<Env> = async ({ env, data }) => {
   if (!data.session) return errorJson("Not signed in", 401);
   const object = await env.PHOTOS.get(SLIDESHOW_KEY);
@@ -19,7 +19,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, data }) => {
     headers: {
       "content-type": SLIDESHOW_CONTENT_TYPE,
       "content-length": String(object.size),
-      "content-disposition": `attachment; filename="${SLIDESHOW_FILENAME}"`,
+      "content-disposition": `attachment; filename="${slideshowFilename(env)}"`,
       "cache-control": "private, no-cache",
       "x-content-type-options": "nosniff",
       etag: object.httpEtag,

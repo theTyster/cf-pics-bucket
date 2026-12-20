@@ -1,8 +1,9 @@
+import { site } from "@/site.config";
 import type { PhotoDTO } from "./api";
 
 export function mediaAlt(photo: PhotoDTO): string {
   const noun = photo.kind === "video" ? "Video" : "Photo";
-  return photo.uploaderName ? `${noun} from ${photo.uploaderName}` : `Trip ${noun.toLowerCase()}`;
+  return photo.uploaderName ? `${noun} from ${photo.uploaderName}` : `${site.mediaLabel} ${noun.toLowerCase()}`;
 }
 
 export function formatDuration(ms: number): string {

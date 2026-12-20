@@ -1,89 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import LoginScreen from "@/components/LoginScreen";
 import PhotoGrid from "@/components/PhotoGrid";
 import PhotoViewer from "@/components/PhotoViewer";
 import SelectionBar from "@/components/SelectionBar";
 import SlideshowPanel from "@/components/SlideshowPanel";
 import UploadButton from "@/components/UploadButton";
-import { listPhotos, logout, ApiError, type PhotoDTO } from "@/lib/api";
-
-type AuthStatus = "checking" | "signedOut" | "signedIn";
+import { addPhoto, loadFirstPage, loadMore, removePhoto, signOut, useAlbum } from "@/lib/albumStore";
+import { loadComments } from "@/lib/commentsStore";
+import { site } from "@/site.config";
 
 export default function Page() {
-  const [authStatus, setAuthStatus] = useState<AuthStatus>("checking");
-  const [photos, setPhotos] = useState<PhotoDTO[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // What came from the server lives in the album store; what is only about
+  // this screen (which photo is open, what is ticked) stays here.
+  const { authStatus, photos, nextCursor, loadingMore, loadError } = useAlbum();
+  const [openId, setOpenId] = useState<string | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [saveBusy, setSaveBusy] = useState(false);
 
   // The bar needs the rows, not just the ids: it weighs the selection and mints
   // its download links from them.
   const selectedPhotos = photos.filter((photo) => selectedIds.has(photo.id));
   const allSelected = photos.length > 0 && selectedIds.size === photos.length;
 
-  const loadFirstPage = useCallback(() => {
-    setLoadError(null);
-    listPhotos()
-      .then((res) => {
-        setPhotos(res.photos);
-        setNextCursor(res.nextCursor);
-        setAuthStatus("signedIn");
-      })
-      .catch((err) => {
-        if (err instanceof ApiError && err.status === 401) {
-          setAuthStatus("signedOut");
-        } else {
-          setAuthStatus("signedIn");
-          setLoadError("The album didn't load.");
-        }
-      });
-  }, []);
-
-  useEffect(() => {
-    // Fetch-on-mount also doubles as the auth check (401 -> signedOut).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadFirstPage();
-  }, [loadFirstPage]);
-
-  async function handleLoadMore() {
-    if (!nextCursor || loadingMore) return;
-    setLoadingMore(true);
-    try {
-      const res = await listPhotos(nextCursor);
-      setPhotos((prev) => [...prev, ...res.photos]);
-      setNextCursor(res.nextCursor);
-      // A success clears the banner; otherwise one flaky page leaves the
-      // error sitting there for the rest of the session.
-      setLoadError(null);
-    } catch {
-      setLoadError("The next batch of photos didn't load.");
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-
-  function handleUploaded(photo: PhotoDTO) {
-    setPhotos((prev) => [photo, ...prev]);
+  // Opening a photo is the event that fetches its comments.
+  function openPhoto(id: string) {
+    setOpenId(id);
+    loadComments(id);
   }
 
   function handleDeleted(id: string) {
-    setPhotos((prev) => prev.filter((p) => p.id !== id));
-    setSelectedId(null);
+    removePhoto(id);
+    setOpenId(null);
     setSelectedIds((prev) => {
       if (!prev.has(id)) return prev;
       const next = new Set(prev);
       next.delete(id);
       return next;
     });
-  }
-
-  function handleFlagChange(id: string, flagged: boolean, flagCount: number) {
-    setPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, flagged, flagCount } : p)));
   }
 
   function toggleSelect(id: string) {
@@ -102,6 +58,7 @@ export default function Page() {
   function exitSelection() {
     setSelectionMode(false);
     setSelectedIds(new Set());
+    setSaveBusy(false);
   }
 
   // A selection too big for one share sheet is saved in rounds: what went to
@@ -114,18 +71,16 @@ export default function Page() {
     else setSelectedIds(next);
   }
 
-  async function handleLogout() {
-    await logout().catch(() => {});
-    // Reset every piece of album state, not just the photos: a stale cursor or
-    // a still-selected photo id would leak into the next guest's session on a
-    // shared phone.
-    setPhotos([]);
-    setNextCursor(null);
-    setSelectedId(null);
-    setSelectionMode(false);
-    setSelectedIds(new Set());
-    setLoadError(null);
-    setAuthStatus("signedOut");
+  async function handleSignOut() {
+    setOpenId(null);
+    exitSelection();
+    await signOut();
+  }
+
+  // Escape leaves a selection, unless a save is mid-flight (Cancel on the bar
+  // is the way to stop one of those, because it also aborts the downloads).
+  function handleKeyDown(e: KeyboardEvent) {
+    if (e.key === "Escape" && selectionMode && !openId && !saveBusy) exitSelection();
   }
 
   if (authStatus === "checking") {
@@ -143,17 +98,20 @@ export default function Page() {
   return (
     // The selection bar is fixed to the bottom of the screen, so the album needs
     // room underneath it or the last row of photos sits behind it, unreachable.
-    <div className={`min-h-dvh ${selectionMode ? "pb-24" : ""}`}>
+    <div className={`min-h-dvh ${selectionMode ? "pb-24" : ""}`} onKeyDown={handleKeyDown}>
       <header className="sticky top-0 z-10 bg-ink">
         <div className="flex items-baseline justify-between border-b border-rule px-4 py-3">
           <h1 className="font-display text-xl font-light">
-            Germany <span className="text-foil">✦</span> 2026
+            {site.wordmark.before} <span className="text-foil">{site.wordmark.mark}</span> {site.wordmark.after}
           </h1>
           {selectionMode ? (
             // Once everything is ticked, "Select all" is a button that does
             // nothing; the useful action at that point is the opposite one.
+            // It takes focus when the selection starts so the keyboard (Escape
+            // included) keeps working after "Select" leaves the header.
             <button
               type="button"
+              autoFocus
               onClick={() =>
                 setSelectedIds(allSelected ? new Set() : new Set(photos.map((photo) => photo.id)))
               }
@@ -172,7 +130,7 @@ export default function Page() {
               </button>
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={handleSignOut}
                 className="text-base text-chalk-dim underline underline-offset-4"
               >
                 Sign out
@@ -182,7 +140,7 @@ export default function Page() {
         </div>
         {/* Stays mounted during a selection, deliberately: unmounting it would
             throw away the progress of an upload already in flight. */}
-        <UploadButton onUploaded={handleUploaded} />
+        <UploadButton onUploaded={addPhoto} />
       </header>
 
       {loadError && (
@@ -198,11 +156,11 @@ export default function Page() {
         </p>
       )}
 
-      <SlideshowPanel />
+      {site.slideshow.enabled && <SlideshowPanel />}
 
       <PhotoGrid
         photos={photos}
-        onSelect={setSelectedId}
+        onSelect={openPhoto}
         selectionMode={selectionMode}
         selectedIds={selectedIds}
         onToggleSelect={toggleSelect}
@@ -213,7 +171,7 @@ export default function Page() {
         <div className="flex justify-center pb-10">
           <button
             type="button"
-            onClick={handleLoadMore}
+            onClick={loadMore}
             disabled={loadingMore}
             className="rounded-sm border border-rule px-6 py-3 text-lg text-chalk disabled:text-chalk-dim"
           >
@@ -223,17 +181,24 @@ export default function Page() {
       )}
 
       {selectionMode && (
-        <SelectionBar selected={selectedPhotos} onCancel={exitSelection} onSaved={handleSaved} />
+        <SelectionBar
+          selected={selectedPhotos}
+          onCancel={exitSelection}
+          onSaved={handleSaved}
+          onBusyChange={setSaveBusy}
+        />
       )}
 
-      {selectedId && (
+      {openId && (
+        // Keyed by photo: moving to the next one starts the viewer fresh (the
+        // half-typed comment, the error line, the blur-up) with no reset code.
         <PhotoViewer
+          key={openId}
           photos={photos}
-          currentId={selectedId}
-          onClose={() => setSelectedId(null)}
-          onNavigate={setSelectedId}
+          currentId={openId}
+          onClose={() => setOpenId(null)}
+          onNavigate={openPhoto}
           onDeleted={handleDeleted}
-          onFlagChange={handleFlagChange}
         />
       )}
     </div>
