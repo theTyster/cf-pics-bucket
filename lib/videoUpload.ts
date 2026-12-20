@@ -7,9 +7,10 @@ import {
   type UploadedPart,
 } from "./api";
 import { processVideo } from "./imageProcessing";
+import { withRetry, xhrSend } from "./xhr";
 
 const PART_CONCURRENCY = 2;
-const PART_ATTEMPTS = 3;
+const PART_ATTEMPTS = 4;
 
 // Some Android pickers hand back a File with an empty `type`. The extension is
 // the only other thing we know, and guessing wrong is harmless — the server
@@ -113,53 +114,18 @@ async function putPartWithRetry(
   blob: Blob,
   onBytes: (bytes: number) => void
 ): Promise<UploadedPart> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < PART_ATTEMPTS; attempt++) {
-    if (attempt > 0) await sleep(1000 * 2 ** (attempt - 1));
-    try {
-      return await putPart(id, uploadId, partNumber, blob, onBytes);
-    } catch (err) {
-      // A 4xx means this part will never be accepted (the upload was cancelled,
-      // the session expired); only retry the failures that might be transient.
-      if (err instanceof ApiError && err.status < 500) throw err;
-      lastError = err;
-      onBytes(0);
-    }
-  }
-  throw lastError instanceof Error ? lastError : new ApiError("That video didn't finish uploading.", 502);
-}
-
-// XMLHttpRequest rather than fetch: it is still the only way to watch bytes
-// leave the browser, and a progress bar that sits at zero for four minutes of a
-// 2 GiB upload reads as a hang.
-function putPart(
-  id: string,
-  uploadId: string,
-  partNumber: number,
-  blob: Blob,
-  onBytes: (bytes: number) => void
-): Promise<UploadedPart> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", `/api/videos/${id}/parts/${partNumber}?uploadId=${encodeURIComponent(uploadId)}`);
-    xhr.responseType = "json";
-
-    xhr.upload.onprogress = (event) => onBytes(event.loaded);
-    xhr.onerror = () => reject(new ApiError("The connection dropped mid-upload.", 502));
-    xhr.ontimeout = () => reject(new ApiError("The connection dropped mid-upload.", 502));
-    xhr.onload = () => {
-      const body = xhr.response as { partNumber?: number; etag?: string; error?: string } | null;
-      if (xhr.status >= 200 && xhr.status < 300 && body?.etag) {
-        resolve({ partNumber: body.partNumber ?? partNumber, etag: body.etag });
-      } else {
-        reject(new ApiError(body?.error ?? "That part didn't upload.", xhr.status || 502));
-      }
-    };
-
-    xhr.send(blob);
-  });
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  const part = await withRetry(
+    PART_ATTEMPTS,
+    () =>
+      xhrSend<{ partNumber?: number; etag?: string }>({
+        method: "PUT",
+        url: `/api/videos/${id}/parts/${partNumber}?uploadId=${encodeURIComponent(uploadId)}`,
+        body: blob,
+        onBytes,
+      }),
+    // A part that failed rewinds its share of the progress bar before it retries.
+    () => onBytes(0)
+  );
+  if (!part.etag) throw new ApiError("That part didn't upload.", 502);
+  return { partNumber: part.partNumber ?? partNumber, etag: part.etag };
 }

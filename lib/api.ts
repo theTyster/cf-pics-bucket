@@ -1,3 +1,8 @@
+import { ApiError } from "./apiError";
+import { withRetry, xhrSend } from "./xhr";
+
+export { ApiError };
+
 export interface PhotoDTO {
   id: string;
   kind: "photo" | "video";
@@ -38,16 +43,17 @@ export interface CommentDTO {
   canDelete: boolean;
 }
 
-export class ApiError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
+// A request with no upload in it should answer quickly. Without a limit, a
+// connection that silently dies leaves the caller waiting for ever.
+const CALL_TIMEOUT_MS = 60_000;
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, init);
+  let res: Response;
+  try {
+    res = await fetch(path, { ...init, signal: init?.signal ?? AbortSignal.timeout(CALL_TIMEOUT_MS) });
+  } catch {
+    throw new ApiError("The connection dropped. Please try again.", 502);
+  }
   if (!res.ok) {
     let message = "Something went wrong. Please try again.";
     try {
@@ -82,15 +88,17 @@ export function uploadPhoto(
   image: { original: Blob; thumb: Blob; width: number; height: number },
   uploaderName: string
 ) {
-  const form = new FormData();
-  // The part's own Content-Type carries the real format through to the server,
-  // which is what decides how the file is stored and served back.
-  form.append("original", image.original, "original");
-  form.append("thumb", image.thumb, "thumb.jpg");
-  form.append("width", String(image.width));
-  form.append("height", String(image.height));
-  if (uploaderName) form.append("uploaderName", uploaderName);
-  return call<{ photo: PhotoDTO }>("/api/photos", { method: "POST", body: form });
+  return withRetry(3, () => {
+    const form = new FormData();
+    // The part's own Content-Type carries the real format through to the server,
+    // which is what decides how the file is stored and served back.
+    form.append("original", image.original, "original");
+    form.append("thumb", image.thumb, "thumb.jpg");
+    form.append("width", String(image.width));
+    form.append("height", String(image.height));
+    if (uploaderName) form.append("uploaderName", uploaderName);
+    return xhrSend<{ photo: PhotoDTO }>({ method: "POST", url: "/api/photos", body: form });
+  });
 }
 
 export function deletePhoto(id: string) {
@@ -112,7 +120,11 @@ export function getSlideshow() {
 export const SLIDESHOW_FILE_URL = "/api/slideshow/file";
 
 export function replaceSlideshow(file: File) {
-  return call<{ ok: true }>(SLIDESHOW_FILE_URL, { method: "PUT", body: file });
+  return call<{ ok: true }>(SLIDESHOW_FILE_URL, {
+    method: "PUT",
+    body: file,
+    signal: AbortSignal.timeout(10 * 60_000),
+  });
 }
 
 export function listComments(photoId: string) {
@@ -151,7 +163,12 @@ export function completeVideoUpload(id: string, uploadId: string, parts: Uploade
   form.append("uploadId", uploadId);
   form.append("parts", JSON.stringify(parts));
   form.append("thumb", thumb, "thumb.jpg");
-  return call<{ photo: PhotoDTO }>(`/api/videos/${id}/complete`, { method: "POST", body: form });
+  return call<{ photo: PhotoDTO }>(`/api/videos/${id}/complete`, {
+    method: "POST",
+    body: form,
+    // Stitching a large video together can take R2 a while.
+    signal: AbortSignal.timeout(5 * 60_000),
+  });
 }
 
 export function cancelVideoUpload(id: string, uploadId: string) {
