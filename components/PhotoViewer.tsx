@@ -167,7 +167,7 @@ export default function PhotoViewer({
       style={area.height > 0 ? { top: area.offsetTop, height: area.height } : undefined}
       className="absolute inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-ink"
     >
-      <div className={`flex items-center justify-between px-4 ${typing ? "py-1" : "py-3"}`}>
+      <div className={`flex shrink-0 items-center justify-between px-4 ${typing ? "py-1" : "py-3"}`}>
         <button
           type="button"
           autoFocus
@@ -207,8 +207,15 @@ export default function PhotoViewer({
         </div>
       </div>
 
+      {/* The photo and everything said about it scroll as one page: pushing the
+          comments up moves the photo out of the way, so a long thread gets the
+          whole screen. Only the bar above and the comment box below stay put. */}
+      <div className="flex min-h-0 flex-1 touch-pan-y flex-col overflow-y-auto overscroll-contain">
       <div
-        className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+        className="relative flex shrink-0 items-center justify-center overflow-hidden"
+        style={{
+          height: area.height > 0 ? Math.round(area.height * (typing ? 0.28 : 0.52)) : "50dvh",
+        }}
         // Swipe-to-navigate would fight the scrub bar, so a video is driven by
         // its own controls plus the arrows and the keyboard.
         onTouchStart={isVideo ? undefined : handleTouchStart}
@@ -278,14 +285,7 @@ export default function PhotoViewer({
         )}
       </div>
 
-      {/* The comments scroll; the comment box under them does not, so it is
-          always on screen without hunting for it. */}
-      <div
-        className={`flex shrink-0 flex-col border-t border-rule bg-ink-raised ${
-          typing ? "max-h-[70%]" : "max-h-[55%]"
-        }`}
-      >
-      <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 pt-3">
+      <div className="shrink-0 grow border-t border-rule bg-ink-raised px-4 pb-5 pt-3">
         {photo.uploaderName && !typing && (
           <p className="mb-3 text-base text-chalk-dim">Shared by {photo.uploaderName}</p>
         )}
@@ -350,10 +350,14 @@ export default function PhotoViewer({
         )}
 
       </div>
+      </div>
 
+        {/* Set apart from what scrolls above it: its own darker band, a line
+            and a shadow, so a comment cut off behind it reads as "there is
+            more, scroll" rather than as the end. */}
         <form
           onSubmit={handleAddComment}
-          className="flex shrink-0 flex-col gap-2 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
+          className="relative z-10 flex shrink-0 flex-col gap-2 border-t border-foil-deep/60 bg-ink px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-14px_18px_-6px_rgba(0,0,0,0.65)]"
         >
           {authorName.trim() && !editingName ? (
             <p className="text-base text-chalk-dim">
@@ -406,7 +410,6 @@ export default function PhotoViewer({
             {posting ? "Posting…" : "Post comment"}
           </button>
         </form>
-      </div>
       {zooming && !isVideo && (
         <ZoomLayer
           src={photoUrl(photo.id, "full")}
