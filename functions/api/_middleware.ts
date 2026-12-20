@@ -33,6 +33,8 @@ function isTicketRoute(request: Request, url: URL): boolean {
   if (!request.headers.get(TICKET_HEADER)) return false;
   const path = url.pathname.replace(/\/+$/, "");
   if (path === "/api/slideshow/file") return request.method === "PUT";
+  if (path === "/api/slideshow/slides") return request.method === "DELETE";
+  if (/^\/api\/slideshow\/slides\/\d{1,3}$/.test(path)) return request.method === "PUT";
   return path.startsWith("/api/machine/") && request.method === "GET";
 }
 
