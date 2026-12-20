@@ -1,7 +1,7 @@
 import type { Env } from "../../_lib/env";
 import { getSession } from "../../_lib/session";
 import { json } from "../../_lib/json";
-import { SLIDESHOW_KEY } from "../../_lib/slideshow";
+import { SLIDESHOW_KEY, listSlides } from "../../_lib/slideshow";
 
 // What the album needs to draw the slideshow strip: is there a file yet, how
 // fresh is it, and may this person replace it.
@@ -13,11 +13,14 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, data }) => {
        FROM slideshow_flags f JOIN photos p ON p.id = f.photo_id
       WHERE p.deleted_at IS NULL`
   ).first<{ total: number }>();
+  const slides = await listSlides(env);
   return json({
     available: head !== null,
     updatedAt: head ? head.uploaded.getTime() : null,
     bytes: head ? head.size : null,
     pickCount: picks?.total ?? 0,
     canReplace: session.role === "admin",
+    slides: slides.numbers,
+    slidesVersion: slides.version,
   });
 };

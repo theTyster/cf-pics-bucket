@@ -118,3 +118,53 @@ export function PhotoCloseUp({ photos, index, onView, onClose }: Props & { onClo
     />
   );
 }
+
+// The slideshow, flipped through on the album: one picture per slide, with
+// the same zoom and the same way out as a photo's close-up.
+export function SlidePreview({
+  slides,
+  title,
+  onClose,
+}: {
+  slides: { src: string; number: number }[];
+  title: string;
+  onClose: () => void;
+}) {
+  return (
+    <Lightbox
+      open
+      close={onClose}
+      plugins={[Zoom]}
+      slides={slides.map((slide) => ({
+        src: slide.src,
+        alt: `${title}, slide ${slide.number} of ${slides.length}`,
+      }))}
+      carousel={{ finite: true, preload: 1 }}
+      controller={{ closeOnPullDown: true, closeOnBackdropClick: false }}
+      zoom={{ maxZoomPixelRatio: 4, scrollToZoom: true }}
+      toolbar={{
+        buttons: [
+          "zoom",
+          <button
+            key="done"
+            type="button"
+            onClick={onClose}
+            className="rounded-full bg-chalk/15 px-6 py-3 text-base font-semibold text-chalk"
+          >
+            Done
+          </button>,
+        ],
+      }}
+      styles={{
+        ...palette,
+        toolbar: {
+          top: "auto",
+          bottom: 0,
+          left: 0,
+          justifyContent: "center",
+          padding: "12px 12px max(12px, env(safe-area-inset-bottom))",
+        },
+      }}
+    />
+  );
+}

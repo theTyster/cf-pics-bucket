@@ -7,6 +7,7 @@ import {
   slideshowFilename,
   SLIDESHOW_KEY,
   hasValidTicket,
+  clearSlides,
 } from "../../_lib/slideshow";
 
 // Download the slideshow. Signed-in people only: the deck is full of the same
@@ -46,5 +47,8 @@ export const onRequestPut: PagesFunction<Env> = async ({ request, env, data }) =
   if (magic[0] !== 0x50 || magic[1] !== 0x4b) return errorJson("That isn't a PowerPoint file", 400);
 
   await env.PHOTOS.put(SLIDESHOW_KEY, bytes, { httpMetadata: { contentType: SLIDESHOW_CONTENT_TYPE } });
+  // The old deck's slide pictures no longer match; whoever sent this deck
+  // sends its pictures next.
+  await clearSlides(env);
   return json({ ok: true, bytes: bytes.byteLength });
 };

@@ -30,6 +30,9 @@ export interface SlideshowInfo {
   bytes: number | null;
   pickCount: number;
   canReplace: boolean;
+  // Pictures of the deck's slides, by slide number; slide 1 is the title.
+  slides: number[];
+  slidesVersion: number;
 }
 
 export interface UploadedPart {
@@ -187,6 +190,23 @@ export function replaceSlideshow(file: File) {
     body: file,
     signal: AbortSignal.timeout(10 * 60_000),
   });
+}
+
+export function slideUrl(n: number, version: number): string {
+  return `/api/slideshow/slides/${n}?v=${version}`;
+}
+
+export function putSlide(n: number, jpeg: Blob) {
+  return call<{ ok: true }>(`/api/slideshow/slides/${n}`, {
+    method: "PUT",
+    headers: { "content-type": "image/jpeg" },
+    body: jpeg,
+    signal: AbortSignal.timeout(2 * 60_000),
+  });
+}
+
+export function clearSlides() {
+  return call<{ ok: true }>("/api/slideshow/slides", { method: "DELETE" });
 }
 
 export function listComments(photoId: string) {

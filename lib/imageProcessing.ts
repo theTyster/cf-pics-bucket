@@ -87,6 +87,21 @@ export async function makePreviewImage(photo: Blob): Promise<Blob> {
   }
 }
 
+// A slide picture: big enough to read the captions on, small enough to flip
+// through on a phone connection.
+const SLIDE_MAX_EDGE = 1600;
+const SLIDE_QUALITY = 0.85;
+
+export async function makeSlideImage(picture: Blob): Promise<Blob> {
+  const bitmap = await createImageBitmap(picture, { imageOrientation: "from-image" });
+  try {
+    const slide = await drawAndEncode(bitmap, bitmap.width, bitmap.height, SLIDE_MAX_EDGE, SLIDE_QUALITY);
+    return slide.blob;
+  } finally {
+    bitmap.close();
+  }
+}
+
 // Only one video is decoded at a time. iOS limits how many video pipelines can
 // run at once, and uploads run two files in parallel — which is exactly the
 // shape of the failures we saw in production, every one of them arriving in a

@@ -5,6 +5,52 @@ import type { Env } from "./env";
 export const SLIDESHOW_KEY = "_slideshow/slideshow.pptx";
 
 // Falls back to a plain name so a missing var never breaks a download.
+// A picture of each slide, so the album can show the deck without anyone
+// downloading it. Slide 1 is the title slide. Keys sort in slide order.
+export const SLIDES_PREFIX = "_slideshow/slides/";
+export const MAX_SLIDES = 150;
+export const MAX_SLIDE_BYTES = 2 * 1024 * 1024;
+
+export function slideKey(n: number): string {
+  return `${SLIDES_PREFIX}${String(n).padStart(3, "0")}.jpg`;
+}
+
+// The slide number from a path segment, or null when it isn't one.
+export function parseSlideNumber(raw: string | string[] | undefined): number | null {
+  const text = Array.isArray(raw) ? raw[0] : raw;
+  if (!text || !/^\d{1,3}$/.test(text)) return null;
+  const n = Number(text);
+  return n >= 1 && n <= MAX_SLIDES ? n : null;
+}
+
+export interface SlideList {
+  numbers: number[];
+  // Changes whenever the pictures do, so browsers fetch the new ones.
+  version: number;
+}
+
+export async function listSlides(env: Env): Promise<SlideList> {
+  const listed = await env.PHOTOS.list({ prefix: SLIDES_PREFIX, limit: 1000 });
+  const numbers: number[] = [];
+  let version = 0;
+  for (const object of listed.objects) {
+    const match = /(\d{3})\.jpg$/.exec(object.key);
+    if (!match) continue;
+    numbers.push(Number(match[1]));
+    version = Math.max(version, object.uploaded.getTime());
+  }
+  numbers.sort((a, b) => a - b);
+  return { numbers, version };
+}
+
+// Slide pictures belong to one deck. When the deck changes they go, so the
+// album never shows pictures of a deck that is no longer the one on offer.
+export async function clearSlides(env: Env): Promise<void> {
+  const listed = await env.PHOTOS.list({ prefix: SLIDES_PREFIX, limit: 1000 });
+  const keys = listed.objects.map((object) => object.key);
+  if (keys.length > 0) await env.PHOTOS.delete(keys);
+}
+
 export function siteSlug(env: Env): string {
   const slug = (env.SITE_SLUG ?? "").trim().replace(/[^a-z0-9-]/gi, "");
   return slug || "album";

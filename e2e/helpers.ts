@@ -72,8 +72,31 @@ export async function signIn(page: Page, options: { admin: boolean; name?: strin
 
 export async function addPhoto(page: Page): Promise<void> {
   await page
-    .locator('input[type="file"][accept="image/*"]')
+    .locator('input[type="file"][accept="image/*"]:not([data-testid="slide-pictures"])')
     .setInputFiles({ name: "test-photo.png", mimeType: "image/png", buffer: testPng() });
+}
+
+/** As the admin: put a stand-in deck on the album, then pictures of its slides. */
+export async function addSlideshow(page: Page, slideCount: number): Promise<void> {
+  // The album only checks that a deck is a zip archive, so two bytes of zip
+  // header and some padding stand in for a real one.
+  const stored = page.waitForResponse(
+    (response) => response.url().endsWith("/api/slideshow/file") && response.request().method() === "PUT"
+  );
+  await page.locator('input[type="file"][accept=".pptx"]').setInputFiles({
+    name: "test-deck.pptx",
+    mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    buffer: Buffer.concat([Buffer.from("PK\u0003\u0004", "latin1"), Buffer.alloc(64)]),
+  });
+  await stored;
+  await expect(page.getByRole("button", { name: "Add slide pictures" })).toBeVisible({ timeout: 30_000 });
+  // Handed over out of order on purpose: the number in the name decides.
+  const pictures = Array.from({ length: slideCount }, (_, i) => ({
+    name: `slide-${String(slideCount - i).padStart(2, "0")}.png`,
+    mimeType: "image/png",
+    buffer: testPng(160, 90),
+  }));
+  await page.locator('[data-testid="slide-pictures"]').setInputFiles(pictures);
 }
 
 /** The page never scrolls sideways: nothing is wider than the screen. */

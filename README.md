@@ -84,8 +84,20 @@ House rules, enforced by ESLint (`eslint.config.mjs`):
   - `GET /api/machine/photos/<photo id>` with a `read` ticket returns the
     original of a picked photo.
   - `PUT /api/slideshow/file` with a `publish` ticket and the .pptx as the body
-    replaces the deck.
+    replaces the deck. This also takes the old deck's slide pictures down.
+  - `PUT /api/slideshow/slides/<n>` with the same `publish` ticket and a JPEG
+    as the body stores a picture of slide `n` (1 is the title slide; at most
+    2 MB each, 1600 px wide is plenty). Send these after the deck, one per
+    slide. `DELETE /api/slideshow/slides` clears them.
   Delete the ticket rows when the job is done.
+- The album shows the picture of slide 1 in the slideshow strip, and a tap
+  opens all of them to flip through, so nobody has to download the file to see
+  it. A browser can't draw a .pptx, which is why the pictures are sent with
+  it. One way to make them from the deck:
+  `soffice --headless --convert-to pdf deck.pptx`, then
+  `pdftoppm -jpeg -r 120 deck.pdf slide`. An admin can also add them by hand
+  from the album ("Add slide pictures"): the number at the end of each file
+  name is the slide order.
 
 The picks, with comments, for a rebuild:
 

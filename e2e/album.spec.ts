@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import {
   addPhoto,
+  addSlideshow,
   expectFullyOnScreen,
   expectNoSidewaysScroll,
   signIn,
@@ -103,6 +104,38 @@ test("the admin selects photos and removes them in one go", async ({ page }, tes
 
   await remove.click();
   await expect(tile).toHaveCount(0);
+});
+
+test("the slideshow shows its title slide and can be looked through on the album", async ({
+  page,
+}, testInfo) => {
+  await signIn(page, { admin: true, name: uniqueName(testInfo, "Dee") });
+  await addSlideshow(page, 3);
+
+  // The title slide sits on the album as a picture, inside the screen.
+  const open = page.getByRole("button", { name: "Look through the slideshow, 3 slides" });
+  await expect(open).toBeVisible({ timeout: 30_000 });
+  await expect(open.locator("img")).toHaveJSProperty("complete", true);
+  expect(await open.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expectNoSidewaysScroll(page);
+
+  // A tap opens the slides full screen; Done comes back to the album.
+  await open.click();
+  await expect(page.getByRole("img", { name: /slide 1 of 3/ })).toBeVisible();
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  await expectFullyOnScreen(page, done);
+  await done.click();
+  await expect(done).toBeHidden();
+  await expectNoSidewaysScroll(page);
+
+  // A new deck takes the old deck's pictures down with it.
+  await page.locator('input[type="file"][accept=".pptx"]').setInputFiles({
+    name: "next-deck.pptx",
+    mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    buffer: Buffer.concat([Buffer.from("PK\u0003\u0004", "latin1"), Buffer.alloc(32)]),
+  });
+  await expect(open).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Add slide pictures" })).toBeVisible();
 });
 
 test("a guest gets no admin controls", async ({ page }, testInfo) => {
