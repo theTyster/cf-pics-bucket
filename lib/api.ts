@@ -77,6 +77,44 @@ export function login(password: string) {
   });
 }
 
+export interface Person {
+  id: string;
+  name: string;
+}
+
+// Who this visitor is and the names they can pick from.
+export interface SessionInfo {
+  role: "guest" | "admin";
+  name: string | null;
+  named: boolean;
+  people: Person[];
+}
+
+export function getSessionInfo() {
+  return call<SessionInfo>("/api/session");
+}
+
+// "I am this person", or null for "I am a guest".
+export function choosePerson(personId: string | null) {
+  return call<SessionInfo>("/api/session", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ personId }),
+  });
+}
+
+export function addPerson(name: string) {
+  return call<{ person: Person }>("/api/people", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function removePerson(id: string) {
+  return call<{ ok: true }>(`/api/people/${id}`, { method: "DELETE" });
+}
+
 export function logout() {
   return call<{ ok: true }>("/api/logout", { method: "POST" });
 }
@@ -143,6 +181,14 @@ export function addComment(photoId: string, authorName: string, body: string) {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ authorName, body }),
+  });
+}
+
+export function editComment(id: string, body: string) {
+  return call<{ body: string }>(`/api/comments/${id}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ body }),
   });
 }
 

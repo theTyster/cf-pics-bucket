@@ -6,6 +6,7 @@ import { fileDate } from "@/lib/fileDate";
 import { uploadVideo } from "@/lib/videoUpload";
 import { uploadPhoto, ApiError, type PhotoDTO } from "@/lib/api";
 import { getStoredName, setStoredName, useStoredName } from "@/lib/storedName";
+import { useSession } from "@/lib/sessionStore";
 import { withTimeout } from "@/lib/xhr";
 
 // Photos go three at a time; they are small and quick. Videos go one at a
@@ -48,6 +49,7 @@ async function keepScreenAwake(): Promise<() => void> {
 
 export default function UploadButton({ onUploaded }: { onUploaded: (photo: PhotoDTO) => void }) {
   const name = useStoredName();
+  const session = useSession();
   const [queue, setQueue] = useState<QueueItem[]>([]);
   // Two pickers, not one. On an iPhone the photo picker converts everything
   // that was ticked before it hands a single file to the page, shows nothing
@@ -148,14 +150,21 @@ export default function UploadButton({ onUploaded }: { onUploaded: (photo: Photo
 
   return (
     <div className="flex flex-col gap-2 border-b border-rule bg-ink-raised p-3">
-      <input
-        type="text"
-        aria-label="Your name, shown with the photos you add"
-        placeholder="Your name (optional)"
-        value={name}
-        onChange={(e) => setStoredName(e.target.value)}
-        className="px-3 py-2 text-base"
-      />
+      {/* Someone who picked their name adds under it; only a guest types one. */}
+      {session.name ? (
+        <p className="px-1 text-base text-chalk-dim">
+          Adding as <span className="text-chalk">{session.name}</span>
+        </p>
+      ) : (
+        <input
+          type="text"
+          aria-label="Your name, shown with the photos you add"
+          placeholder="Your name (optional)"
+          value={name}
+          onChange={(e) => setStoredName(e.target.value)}
+          className="px-3 py-2 text-base"
+        />
+      )}
 
       <input
         ref={photoInputRef}

@@ -1,5 +1,5 @@
 import type { Env } from "../../_lib/env";
-import { getSession } from "../../_lib/session";
+import { getSession, nameFor } from "../../_lib/session";
 import { json, errorJson } from "../../_lib/json";
 import {
   deleteMedia,
@@ -115,8 +115,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
     return errorJson("Missing photo dimensions", 400);
   }
 
-  const uploaderName =
-    typeof uploaderNameRaw === "string" && uploaderNameRaw.trim() ? uploaderNameRaw.trim().slice(0, 80) : null;
+  const uploaderName = nameFor(
+    session,
+    typeof uploaderNameRaw === "string" && uploaderNameRaw.trim() ? uploaderNameRaw.trim().slice(0, 80) : null
+  );
 
   const id = crypto.randomUUID();
 

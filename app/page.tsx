@@ -9,12 +9,17 @@ import SlideshowPanel from "@/components/SlideshowPanel";
 import UploadButton from "@/components/UploadButton";
 import { addPhoto, loadFirstPage, loadMore, removePhoto, signOut, useAlbum } from "@/lib/albumStore";
 import { loadComments } from "@/lib/commentsStore";
+import { needsToPick, useSession } from "@/lib/sessionStore";
+import WhoScreen from "@/components/WhoScreen";
 import { site } from "@/site.config";
 
 export default function Page() {
   // What came from the server lives in the album store; what is only about
   // this screen (which photo is open, what is ticked) stays here.
   const { authStatus, photos, nextCursor, loadingMore, loadError } = useAlbum();
+  const session = useSession();
+  // The "who are you?" screen, reopened from the header to switch names.
+  const [switching, setSwitching] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -95,6 +100,19 @@ export default function Page() {
     return <LoginScreen onSuccess={loadFirstPage} />;
   }
 
+  if (switching || needsToPick(session)) {
+    return (
+      <WhoScreen
+        // Who you are decides what you may remove, so the album is read again.
+        onDone={() => {
+          setSwitching(false);
+          loadFirstPage();
+        }}
+        onCancel={switching ? () => setSwitching(false) : undefined}
+      />
+    );
+  }
+
   return (
     // The selection bar is fixed to the bottom of the screen, so the album needs
     // room underneath it or the last row of photos sits behind it, unreachable.
@@ -121,6 +139,16 @@ export default function Page() {
             </button>
           ) : (
             <div className="flex items-baseline gap-4">
+              {(session.people.length > 0 || session.role === "admin") && (
+                <button
+                  type="button"
+                  onClick={() => setSwitching(true)}
+                  aria-label={`Signed in as ${session.name ?? "Guest"}. Switch`}
+                  className="max-w-28 truncate text-base text-foil underline underline-offset-4"
+                >
+                  {session.name ?? "Guest"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setSelectionMode(true)}

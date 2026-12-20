@@ -31,7 +31,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const uid = existing?.uid ?? crypto.randomUUID();
 
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
-  const token = await createSession({ uid, role, exp }, env.SESSION_SECRET);
+  // The name picked earlier on this device comes along too, so signing back in
+  // does not ask "who are you?" again.
+  const token = await createSession(
+    { uid, role, exp, name: existing?.name, named: existing?.named, device: existing?.device },
+    env.SESSION_SECRET
+  );
   const secure = new URL(request.url).protocol === "https:";
   return json({ role }, { headers: { "Set-Cookie": sessionCookieHeader(token, secure) } });
 };

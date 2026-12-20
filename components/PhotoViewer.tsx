@@ -4,16 +4,18 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   addComment,
   deleteComment,
+  editComment,
   deletePhoto,
   downloadUrl,
   setFlag,
   ApiError,
   type PhotoDTO,
 } from "@/lib/api";
-import { appendComment, removeComment, useComments } from "@/lib/commentsStore";
+import { appendComment, removeComment, replaceCommentBody, useComments } from "@/lib/commentsStore";
 import { setPhotoFlag } from "@/lib/albumStore";
 import { setStoredName, useStoredName } from "@/lib/storedName";
 import { hidePickNotice, usePickNoticeHidden } from "@/lib/pickNoticeStore";
+import { useSession } from "@/lib/sessionStore";
 import { useVisibleArea } from "@/lib/viewportStore";
 import { site } from "@/site.config";
 import { PhotoCarousel, PhotoCloseUp } from "./PhotoCarousel";
@@ -193,6 +195,8 @@ function PhotoDetails({ photo, typing }: { photo: PhotoDTO; typing: boolean }) {
   const authorName = useStoredName();
   const [error, setError] = useState<string | null>(null);
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
+  // The one comment being reworded, and its text while that happens.
+  const [editing, setEditing] = useState<{ id: string; body: string; saving: boolean } | null>(null);
   const [flagging, setFlagging] = useState(false);
   // The note that explains what a slideshow pick does. A native <dialog>: the
   // browser handles the backdrop, focus and Escape.
@@ -228,6 +232,20 @@ function PhotoDetails({ photo, typing }: { photo: PhotoDTO; typing: boolean }) {
       setError(err instanceof ApiError ? err.message : "The comment wasn't removed.");
     } finally {
       setDeletingCommentId(null);
+    }
+  }
+
+  async function handleSaveEdit() {
+    if (!editing || editing.saving || !editing.body.trim()) return;
+    setEditing({ ...editing, saving: true });
+    setError(null);
+    try {
+      const res = await editComment(editing.id, editing.body.trim());
+      replaceCommentBody(photo.id, editing.id, res.body);
+      setEditing(null);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "The comment wasn't changed.");
+      setEditing({ ...editing, saving: false });
     }
   }
 
@@ -276,20 +294,59 @@ function PhotoDetails({ photo, typing }: { photo: PhotoDTO; typing: boolean }) {
             <li key={comment.id} className="flex items-start justify-between gap-2 text-base">
               {/* Name on its own line, the comment under it: run together they
                   read as one sentence ("Ty loved this"). */}
-              <div className="min-w-0 leading-relaxed">
+              <div className="min-w-0 flex-1 leading-relaxed">
                 <p className="text-sm font-semibold text-foil">{comment.authorName}</p>
-                <p className="whitespace-pre-wrap break-words">{comment.body}</p>
+                {editing?.id === comment.id ? (
+                  <div className="mt-1 flex flex-col gap-2">
+                    <textarea
+                      aria-label="Your comment"
+                      rows={3}
+                      autoFocus
+                      value={editing.body}
+                      onChange={(e) => setEditing({ ...editing, body: e.target.value })}
+                      className="w-full touch-pan-y resize-none px-3 py-2 text-base leading-snug"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={handleSaveEdit}
+                        disabled={editing.saving || !editing.body.trim()}
+                        className="rounded-sm bg-foil px-4 py-2 text-base font-semibold text-ink disabled:bg-foil-deep disabled:text-ink/60"
+                      >
+                        {editing.saving ? "Saving…" : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditing(null)}
+                        className="rounded-sm border border-rule px-4 py-2 text-base text-chalk-dim"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="whitespace-pre-wrap break-words">{comment.body}</p>
+                )}
               </div>
-              {comment.canDelete && (
-                <button
-                  type="button"
-                  onClick={() => handleDeleteComment(comment.id)}
-                  disabled={deletingCommentId === comment.id}
-                  aria-label={`Remove comment from ${comment.authorName}`}
-                  className="shrink-0 px-2 text-lg text-chalk-dim disabled:opacity-40"
-                >
-                  ✕
-                </button>
+              {comment.canDelete && editing?.id !== comment.id && (
+                <div className="flex shrink-0 items-center">
+                  <button
+                    type="button"
+                    onClick={() => setEditing({ id: comment.id, body: comment.body, saving: false })}
+                    className="px-2 text-sm text-chalk-dim underline underline-offset-4"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteComment(comment.id)}
+                    disabled={deletingCommentId === comment.id}
+                    aria-label={`Remove comment from ${comment.authorName}`}
+                    className="px-2 text-lg text-chalk-dim disabled:opacity-40"
+                  >
+                    ✕
+                  </button>
+                </div>
               )}
             </li>
           ))}
@@ -337,6 +394,8 @@ function PhotoDetails({ photo, typing }: { photo: PhotoDTO; typing: boolean }) {
 // scroll" rather than as the end.
 function CommentForm({ photoId }: { photoId: string }) {
   const authorName = useStoredName();
+  // Someone who picked their name comments under it and has nothing to type.
+  const pickedName = useSession().name;
   const [commentBody, setCommentBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -373,13 +432,15 @@ function CommentForm({ photoId }: { photoId: string }) {
       {authorName.trim() && !editingName ? (
         <p className="text-base text-chalk-dim">
           Commenting as <span className="text-chalk">{authorName.trim()}</span>{" "}
-          <button
-            type="button"
-            onClick={() => setEditingName(true)}
-            className="underline underline-offset-4"
-          >
-            change
-          </button>
+          {!pickedName && (
+            <button
+              type="button"
+              onClick={() => setEditingName(true)}
+              className="underline underline-offset-4"
+            >
+              change
+            </button>
+          )}
         </p>
       ) : (
         <input

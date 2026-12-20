@@ -1,5 +1,6 @@
 import { listPhotos, logout, ApiError, type PhotoDTO } from "./api";
 import { resetComments } from "./commentsStore";
+import { loadSession, resetSession } from "./sessionStore";
 import { loadSlideshow, resetSlideshow } from "./slideshowStore";
 import { createStore, useStore } from "./store";
 
@@ -39,6 +40,7 @@ export function loadFirstPage(): void {
         nextCursor: res.nextCursor,
       }));
       loadSlideshow();
+      loadSession();
     })
     .catch((err) => {
       if (err instanceof ApiError && err.status === 401) {
@@ -108,6 +110,7 @@ export async function signOut(): Promise<void> {
   // Reset everything, not just the photos: a stale cursor or someone's
   // comments would leak into the next person's visit on a shared phone.
   resetComments();
+  resetSession();
   resetSlideshow();
   albumStore.set({ ...EMPTY, authStatus: "signedOut" });
 }

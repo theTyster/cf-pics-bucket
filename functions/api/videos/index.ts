@@ -1,5 +1,5 @@
 import type { Env } from "../../_lib/env";
-import { getSession } from "../../_lib/session";
+import { getSession, nameFor } from "../../_lib/session";
 import { json, errorJson } from "../../_lib/json";
 import {
   MAX_VIDEO_BYTES,
@@ -56,10 +56,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
   const durationRaw = Number(body.durationMs);
   const durationMs = Number.isFinite(durationRaw) && durationRaw > 0 ? Math.round(durationRaw) : null;
 
-  const uploaderName =
+  const uploaderName = nameFor(
+    session,
     typeof body.uploaderName === "string" && body.uploaderName.trim()
       ? body.uploaderName.trim().slice(0, 80)
-      : null;
+      : null
+  );
 
   const createdAt = Date.now();
   const fileDate = plausibleTakenAt(body.takenAt, createdAt);

@@ -1,7 +1,33 @@
 export interface SessionPayload {
+  // Who owns what this session adds. A random id for a device, or `p:<id>` for
+  // someone who picked their name, which is the same on every device they use.
   uid: string;
   role: "guest" | "admin";
   exp: number; // unix seconds
+  // The name picked from the album's list of people, if one was.
+  name?: string;
+  // True once the visitor has answered "who are you?", even with "Guest".
+  named?: boolean;
+  // The device's own id, kept while `uid` is a person's, so going back to
+  // "Guest" gets the same guest identity as before.
+  device?: string;
+}
+
+// This is family trust, not security: anyone with the album password can pick
+// any name. What it buys is that a person's photos and comments stay theirs on
+// a new phone or after signing out.
+//
+// Owning covers three cases: the admin; the same identity that added the item;
+// and an item added under this person's name before names could be picked
+// (typed into the old name field), so nothing from earlier is orphaned.
+export function ownsItem(session: SessionPayload, ownerId: string, shownName: string | null): boolean {
+  if (session.role === "admin" || ownerId === session.uid) return true;
+  return Boolean(session.name && shownName && shownName.trim().toLowerCase() === session.name.toLowerCase());
+}
+
+/** The name to put on something this session adds: the picked name, else what was typed. */
+export function nameFor(session: SessionPayload, typed: string | null): string | null {
+  return session.name ?? typed;
 }
 
 const encoder = new TextEncoder();

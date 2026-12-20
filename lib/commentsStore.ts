@@ -31,6 +31,12 @@ export function appendComment(photoId: string, comment: CommentDTO): void {
   patch(photoId, { status: "ready", comments: [...(current?.comments ?? []), comment] });
 }
 
+export function replaceCommentBody(photoId: string, commentId: string, body: string): void {
+  const current = commentsStore.get()[photoId];
+  if (!current) return;
+  patch(photoId, { ...current, comments: current.comments.map((c) => (c.id === commentId ? { ...c, body } : c)) });
+}
+
 export function removeComment(photoId: string, commentId: string): void {
   const current = commentsStore.get()[photoId];
   if (!current) return;

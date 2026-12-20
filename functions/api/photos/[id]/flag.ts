@@ -1,5 +1,5 @@
 import type { Env } from "../../../_lib/env";
-import { getSession } from "../../../_lib/session";
+import { getSession, nameFor } from "../../../_lib/session";
 import { json, errorJson } from "../../../_lib/json";
 import { routeParam } from "../../../_lib/media";
 
@@ -34,6 +34,7 @@ export const onRequestPut: PagesFunction<Env, "id"> = async ({ params, request, 
   } catch {
     // A flag with no body is fine; the name is optional.
   }
+  name = nameFor(session, name);
 
   await env.DB.prepare(
     `INSERT INTO slideshow_flags (photo_id, uploader_id, flagged_by, created_at)

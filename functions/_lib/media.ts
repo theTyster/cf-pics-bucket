@@ -1,5 +1,5 @@
 import { errorJson } from "./json";
-import { signDownloadToken } from "./session";
+import { ownsItem, signDownloadToken, type SessionPayload } from "./session";
 
 // Everything both the photo and video paths need to agree on: where bytes live
 // in R2, which types we are willing to store and serve, and the cost bounds.
@@ -112,7 +112,7 @@ export interface MediaDTO {
 
 export async function toMediaDTO(
   row: MediaRow,
-  session: { uid: string; role: string },
+  session: SessionPayload,
   secret: string
 ): Promise<MediaDTO> {
   return {
@@ -126,7 +126,7 @@ export async function toMediaDTO(
     uploaderName: row.uploader_name,
     createdAt: row.created_at,
     takenAt: row.taken_at ?? row.created_at,
-    canDelete: session.role === "admin" || row.uploader_id === session.uid,
+    canDelete: ownsItem(session, row.uploader_id, row.uploader_name),
     downloadToken: await signDownloadToken(row.id, secret),
     flagCount: row.flag_count ?? 0,
     flagged: (row.flagged_by_me ?? 0) > 0,

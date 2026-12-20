@@ -1,5 +1,5 @@
 import type { Env } from "../../../_lib/env";
-import { getSession } from "../../../_lib/session";
+import { getSession, nameFor, ownsItem } from "../../../_lib/session";
 import { json, errorJson } from "../../../_lib/json";
 
 interface CommentRow {
@@ -27,7 +27,7 @@ export const onRequestGet: PagesFunction<Env, "id"> = async ({ params, env, data
     authorName: row.author_name,
     body: row.body,
     createdAt: row.created_at,
-    canDelete: session.role === "admin" || row.uploader_id === session.uid,
+    canDelete: ownsItem(session, row.uploader_id, row.author_name),
   }));
 
   return json({ comments });
@@ -48,7 +48,9 @@ export const onRequestPost: PagesFunction<Env, "id"> = async ({ params, request,
     return errorJson("Invalid request", 400);
   }
 
-  const authorName = typeof body.authorName === "string" ? body.authorName.trim().slice(0, 80) : "";
+  // Someone who picked their name comments under it; a guest types one.
+  const typedName = typeof body.authorName === "string" ? body.authorName.trim().slice(0, 80) : "";
+  const authorName = nameFor(session, typedName) ?? "";
   const commentBody = typeof body.body === "string" ? body.body.trim().slice(0, 2000) : "";
   if (!authorName || !commentBody) return errorJson("Name and comment are required", 400);
 

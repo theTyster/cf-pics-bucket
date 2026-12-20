@@ -130,7 +130,13 @@ async function capturePoster(file: File): Promise<ProcessedVideo> {
     // Metadata is in hand from here on, so even if the frame grab fails the row
     // still gets the clip's real shape and runtime rather than a wrong default.
     try {
-      await seekToPosterFrame(video);
+      // A frame can come back black: the first instants of a phone recording
+      // often are, and iOS sometimes hands over an empty frame after a seek. So
+      // look at what was grabbed and, if it is black, try further into the clip.
+      for (const target of posterTargets(video.duration)) {
+        await showFrameAt(video, target);
+        if (!isBlackFrame(video)) break;
+      }
       const thumb = await drawAndEncode(video, width, height, THUMB_MAX_EDGE, THUMB_QUALITY);
       return { thumb: thumb.blob, width, height, durationMs };
     } catch {
@@ -174,18 +180,51 @@ async function openVideo(video: HTMLVideoElement, url: string): Promise<boolean>
   return opened;
 }
 
-async function seekToPosterFrame(video: HTMLVideoElement): Promise<void> {
-  // A hair into the clip rather than 0: the very first frame of a phone
-  // recording is often the black one from before the sensor settles. Very short
-  // clips stay at 0 rather than seeking past the end.
-  const target = Number.isFinite(video.duration) && video.duration > 0.3 ? 0.1 : 0;
+// Where to look for a poster, in order: a hair in (the very first frame is
+// often the black one from before the sensor settles), then a second in, then a
+// third of the way through. Very short clips only get the start.
+function posterTargets(duration: number): number[] {
+  if (!Number.isFinite(duration) || duration <= 0.3) return [0];
+  return [0.1, Math.min(1, duration / 2), duration / 3];
+}
 
-  if (target > 0 && Math.abs(video.currentTime - target) > 0.01) {
+// Moves to a moment in the clip and waits until a frame from it is really on
+// screen. The short muted play is what makes iOS composite the frame at all;
+// seeking a paused video there can leave the element showing nothing.
+async function showFrameAt(video: HTMLVideoElement, target: number): Promise<void> {
+  if (Math.abs(video.currentTime - target) > 0.01) {
     const seeked = eventOnce(video, "seeked");
     video.currentTime = target;
     await Promise.race([seeked, delay(SEEK_TIMEOUT_MS)]);
   }
-  await nextDecodedFrame(video);
+  const frame = nextDecodedFrame(video);
+  await video.play().catch(() => undefined);
+  await frame;
+  try {
+    video.pause();
+  } catch {
+    // Nothing was playing.
+  }
+}
+
+// True when what the video is showing is black, near enough: the average of a
+// tiny copy of the frame. A canvas that cannot be read counts as not black, so
+// a browser quirk here never throws away a good frame.
+function isBlackFrame(video: HTMLVideoElement): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 16;
+    canvas.height = 16;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return false;
+    context.drawImage(video, 0, 0, 16, 16);
+    const { data } = context.getImageData(0, 0, 16, 16);
+    let total = 0;
+    for (let i = 0; i < data.length; i += 4) total += data[i] + data[i + 1] + data[i + 2];
+    return total / (data.length / 4) / 3 < 10;
+  } catch {
+    return false;
+  }
 }
 
 // `seeked` means the playback position moved, not that a frame is on screen —

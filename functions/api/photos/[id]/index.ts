@@ -1,5 +1,5 @@
 import type { Env } from "../../../_lib/env";
-import { getSession } from "../../../_lib/session";
+import { getSession, ownsItem } from "../../../_lib/session";
 import { json, errorJson } from "../../../_lib/json";
 import { deleteMedia, routeParam } from "../../../_lib/media";
 
@@ -7,11 +7,11 @@ export const onRequestDelete: PagesFunction<Env, "id"> = async ({ params, env, d
   const session = getSession(data);
   const id = routeParam(params.id);
 
-  const row = await env.DB.prepare(`SELECT uploader_id FROM photos WHERE id = ? AND deleted_at IS NULL`)
+  const row = await env.DB.prepare(`SELECT uploader_id, uploader_name FROM photos WHERE id = ? AND deleted_at IS NULL`)
     .bind(id)
-    .first<{ uploader_id: string }>();
+    .first<{ uploader_id: string; uploader_name: string | null }>();
   if (!row) return errorJson("Photo not found", 404);
-  if (session.role !== "admin" && row.uploader_id !== session.uid) {
+  if (!ownsItem(session, row.uploader_id, row.uploader_name)) {
     return errorJson("You can only remove your own photos", 403);
   }
 
