@@ -48,7 +48,13 @@ async function keepScreenAwake(): Promise<() => void> {
 export default function UploadButton({ onUploaded }: { onUploaded: (photo: PhotoDTO) => void }) {
   const name = useStoredName();
   const [queue, setQueue] = useState<QueueItem[]>([]);
-  const inputRef = useRef<HTMLInputElement>(null);
+  // Two pickers, not one. On an iPhone the photo picker converts everything
+  // that was ticked before it hands a single file to the page, shows nothing
+  // while it does, and takes longer the more is ticked; videos are by far the
+  // slowest. Asking for photos and videos separately keeps a photo batch quick
+  // and makes a video batch a deliberate, smaller pick.
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   // The files behind the queue rows, kept so the ones that failed can be sent
   // again without going back through the phone's picker.
   const filesRef = useRef<File[]>([]);
@@ -126,7 +132,8 @@ export default function UploadButton({ onUploaded }: { onUploaded: (photo: Photo
     filesRef.current = fileArray;
     setQueue(fileArray.map((f) => ({ name: f.name, isVideo: isVideoFile(f), status: "pending" })));
     await run(fileArray.map((_, i) => i));
-    if (inputRef.current) inputRef.current.value = "";
+    if (photoInputRef.current) photoInputRef.current.value = "";
+    if (videoInputRef.current) videoInputRef.current.value = "";
   }
 
   async function handleRetryFailed() {
@@ -149,21 +156,47 @@ export default function UploadButton({ onUploaded }: { onUploaded: (photo: Photo
       />
 
       <input
-        ref={inputRef}
+        ref={photoInputRef}
         type="file"
-        accept="image/*,video/*"
+        accept="image/*"
         multiple
         className="hidden"
         onChange={(e) => handleFiles(e.target.files)}
       />
-      <button
-        type="button"
-        onClick={() => inputRef.current?.click()}
-        disabled={uploading}
-        className="w-full rounded-sm bg-foil px-4 py-4 text-xl font-semibold text-ink disabled:bg-foil-deep disabled:text-ink/60"
-      >
-        {uploading ? `Added ${finished} of ${queue.length}…` : "Add your photos & videos"}
-      </button>
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept="video/*"
+        multiple
+        className="hidden"
+        onChange={(e) => handleFiles(e.target.files)}
+      />
+      {uploading ? (
+        <button
+          type="button"
+          disabled
+          className="w-full rounded-sm bg-foil-deep px-4 py-4 text-xl font-semibold text-ink/60"
+        >
+          Added {finished} of {queue.length}…
+        </button>
+      ) : (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => photoInputRef.current?.click()}
+            className="flex-1 rounded-sm bg-foil px-4 py-4 text-xl font-semibold text-ink"
+          >
+            Add photos
+          </button>
+          <button
+            type="button"
+            onClick={() => videoInputRef.current?.click()}
+            className="flex-1 rounded-sm border border-foil px-4 py-4 text-xl font-semibold text-foil"
+          >
+            Add videos
+          </button>
+        </div>
+      )}
 
       {uploading ? (
         <p aria-live="polite" className="text-base leading-relaxed text-chalk-dim">
@@ -175,8 +208,8 @@ export default function UploadButton({ onUploaded }: { onUploaded: (photo: Photo
       ) : (
         queue.length === 0 && (
           <p className="text-base leading-relaxed text-chalk-dim">
-            Big batches are fine. After you pick videos, your phone may take a minute to get them ready
-            before anything shows here.
+            On an iPhone, pick about 20 photos at a time, or a few videos. After you tap the check, the
+            phone gets them ready first and shows nothing while it does.
           </p>
         )
       )}
