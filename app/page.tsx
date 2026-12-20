@@ -225,6 +225,11 @@ export default function Page() {
           selected={selectedPhotos}
           onCancel={exitSelection}
           onSaved={handleSaved}
+          onRemoved={(ids) => {
+            for (const id of ids) removePhoto(id);
+            // Gone from the album, so gone from the selection too.
+            handleSaved(ids);
+          }}
           onBusyChange={setSaveBusy}
         />
       )}

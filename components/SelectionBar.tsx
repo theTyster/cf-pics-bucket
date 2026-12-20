@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { PhotoDTO } from "@/lib/api";
+import { ApiError, deletePhoto, type PhotoDTO } from "@/lib/api";
+import { useSession } from "@/lib/sessionStore";
 import { canShareFiles, fetchFiles, planShare, saveViaLinks, shareFiles } from "@/lib/saveMedia";
 
 // "Preparing" is the fetch; "ready" waits for a second, fresh tap because iOS
@@ -13,12 +14,15 @@ export default function SelectionBar({
   selected,
   onCancel,
   onSaved,
+  onRemoved,
   onBusyChange,
 }: {
   selected: PhotoDTO[];
   onCancel: () => void;
   /** Drops the saved items from the selection; emptying it closes the bar. */
   onSaved: (ids: string[]) => void;
+  /** The admin removed these from the album for everyone. */
+  onRemoved: (ids: string[]) => void;
   /** Tells the page while a save is mid-flight, so Escape leaves it alone. */
   onBusyChange: (busy: boolean) => void;
 }) {
@@ -29,6 +33,36 @@ export default function SelectionBar({
   // fetched for.
   const [ready, setReady] = useState<{ key: string; files: File[]; ids: string[] } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // Removing many at once is the admin's alone; everyone else removes their
+  // own photos one at a time from the photo itself.
+  const isAdmin = useSession().role === "admin";
+  const [removing, setRemoving] = useState(false);
+
+  async function handleRemove() {
+    if (removing || selected.length === 0) return;
+    const what = selected.length === 1 ? "this item" : `these ${selected.length} items`;
+    if (!window.confirm(`Remove ${what} from the album for everyone? This can't be undone.`)) return;
+    setRemoving(true);
+    onBusyChange(true);
+    setMessage(null);
+    const removed: string[] = [];
+    let failure: string | null = null;
+    // One at a time: each is its own request, and stopping at the first that
+    // fails leaves a clear picture of what went and what stayed.
+    for (const photo of selected) {
+      try {
+        await deletePhoto(photo.id);
+        removed.push(photo.id);
+      } catch (err) {
+        failure = err instanceof ApiError ? err.message : "The connection dropped.";
+        break;
+      }
+    }
+    setRemoving(false);
+    onBusyChange(false);
+    if (failure) setMessage(`${removed.length} removed, then it stopped: ${failure} Tap Remove to try the rest.`);
+    if (removed.length > 0) onRemoved(removed);
+  }
 
   const count = selected.length;
   // The parent rebuilds `selected` on every render, so the ids are what
@@ -173,6 +207,17 @@ export default function SelectionBar({
           {status}
         </p>
 
+        {isAdmin && shownPhase !== "ready" && (
+          <button
+            type="button"
+            onClick={handleRemove}
+            disabled={busy || removing || count === 0}
+            className="whitespace-nowrap rounded-sm border border-alarm px-4 py-3 text-base font-semibold text-alarm disabled:opacity-50"
+          >
+            {removing ? "Removing…" : count > 0 ? `Remove ${count}` : "Remove"}
+          </button>
+        )}
+
         {shownPhase === "ready" ? (
           <button
             type="button"
@@ -185,7 +230,7 @@ export default function SelectionBar({
           <button
             type="button"
             onClick={handleSave}
-            disabled={busy || count === 0}
+            disabled={busy || removing || count === 0}
             className="whitespace-nowrap rounded-sm bg-foil px-5 py-3 text-base font-semibold text-ink disabled:bg-foil-deep disabled:text-ink/60"
           >
             {shownPhase === "saving" ? "Saving…" : count > 0 ? `Save ${count}` : "Save"}
