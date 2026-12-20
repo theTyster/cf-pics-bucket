@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Karla } from "next/font/google";
 import "./globals.css";
 
-// Display face, used in exactly two places: the names on the sign-in screen
+// Display face, used in exactly two places: the title on the sign-in screen
 // and the header wordmark. Its soft axis carries the warmth so nothing else
 // has to decorate.
 const fraunces = Fraunces({
@@ -19,15 +19,15 @@ const karla = Karla({
 });
 
 export const metadata: Metadata = {
-  title: "Javier & Emily's Wedding",
-  description: "Share and view photos from Javier & Emily's wedding",
+  title: "Germany · Christmas 2026",
+  description: "Share and view photos from our Germany Christmas trip",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   // Matches --color-ink so the phone's browser chrome blends into the page.
-  themeColor: "#191320",
+  themeColor: "#101a15",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

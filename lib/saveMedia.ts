@@ -12,7 +12,7 @@ import { downloadUrl, type PhotoDTO } from "./api";
 //     to the OS, where "Save N Images" writes them into the camera roll. This
 //     is the only route from a web page into the iOS Photos app, and it is the
 //     reason this feature exists — a folder of downloads is not where a guest
-//     wants their wedding photos.
+//     wants their trip photos.
 //   * Links (desktop Chrome, Firefox — no file sharing). The same per-item
 //     download the app has always had, fired once per selected item.
 //
@@ -89,7 +89,7 @@ function filenameFrom(header: string | null, fallbackId: string): string {
   if (quoted) return quoted[1];
   const bare = /filename=([^;]+)/.exec(header ?? "");
   if (bare) return bare[1].trim();
-  return `javier-emily-${fallbackId.slice(0, 6)}`;
+  return `germany-trip-${fallbackId.slice(0, 6)}`;
 }
 
 export interface FetchOutcome {

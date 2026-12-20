@@ -25,14 +25,14 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   return (
     <div className="flex min-h-dvh flex-col justify-center px-7 py-16">
       <div className="mx-auto w-full max-w-80">
-        {/* The one loud moment in the app: the names set as a type treatment.
-            "Javier" is indented so the ampersand hangs off the names' left edge
-            without ever reaching past the page margin. Everything past the
+        {/* The one loud moment in the app: the trip set as a type treatment,
+            with a gold star and an italic line under it. Everything past the
             rule is deliberately quiet. */}
         <h1 className="font-display text-[3rem] font-light leading-[0.95] tracking-tight">
-          <span className="block pl-[0.62em]">Javier</span>
-          <span className="block">
-            <span className="text-foil italic">&amp;</span> Emily
+          <span className="block">Germany</span>
+          <span className="mt-3 block text-[1.5rem] italic leading-tight tracking-normal text-foil">
+            <span aria-hidden="true" className="not-italic">✦ </span>
+            Christmas 2026
           </span>
         </h1>
 
@@ -40,7 +40,7 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <label htmlFor="invite-password" className="text-lg leading-relaxed text-chalk-dim">
-            Enter the password to see the photos and add your own.
+            Enter the password to see the trip photos and add your own.
           </label>
 
           <input

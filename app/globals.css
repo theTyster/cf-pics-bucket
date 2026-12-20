@@ -7,14 +7,14 @@
    Shipping a `prefers-color-scheme` fork would mean designing two apps; the
    half-built second one is what made body text invisible on white panels. */
 @theme {
-  --color-ink: #191320; /* page ground — warm aubergine-black, not tinted grey */
-  --color-ink-raised: #241d2d; /* upload bar, comment sheet */
-  --color-ink-sunk: #120d18; /* image wells behind a loading photo */
-  --color-rule: #3a3044; /* hairlines */
-  --color-chalk: #f0ecf2; /* primary text */
-  --color-chalk-dim: #a498ae; /* secondary text, placeholders */
-  --color-foil: #e0bd7f; /* champagne — primary action only */
-  --color-foil-deep: #b08c4e; /* pressed / disabled foil */
+  --color-ink: #101a15; /* page ground — evergreen-black, not tinted grey */
+  --color-ink-raised: #18261f; /* upload bar, comment sheet */
+  --color-ink-sunk: #0a120e; /* image wells behind a loading photo */
+  --color-rule: #2c3f35; /* hairlines */
+  --color-chalk: #f3efe6; /* primary text */
+  --color-chalk-dim: #9daa9f; /* secondary text, placeholders */
+  --color-foil: #d9a441; /* Christmas-market gold — primary action only */
+  --color-foil-deep: #a67c2e; /* pressed / disabled foil */
   --color-alarm: #f0908a; /* errors, legible on ink as red-600 is not */
 
   --font-display: var(--font-fraunces), Georgia, serif;

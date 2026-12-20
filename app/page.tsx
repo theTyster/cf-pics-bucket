@@ -142,7 +142,7 @@ export default function Page() {
       <header className="sticky top-0 z-10 bg-ink">
         <div className="flex items-baseline justify-between border-b border-rule px-4 py-3">
           <h1 className="font-display text-xl font-light">
-            Javier <span className="text-foil italic">&amp;</span> Emily
+            Germany <span className="text-foil">✦</span> 2026
           </h1>
           {selectionMode ? (
             // Once everything is ticked, "Select all" is a button that does

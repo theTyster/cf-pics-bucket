@@ -1,4 +1,4 @@
-const STORAGE_KEY = "wedding-guest-name";
+const STORAGE_KEY = "germany-trip-name";
 
 export function getStoredName(): string {
   try {

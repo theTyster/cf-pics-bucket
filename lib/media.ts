@@ -2,7 +2,7 @@ import type { PhotoDTO } from "./api";
 
 export function mediaAlt(photo: PhotoDTO): string {
   const noun = photo.kind === "video" ? "Video" : "Photo";
-  return photo.uploaderName ? `${noun} from ${photo.uploaderName}` : `Wedding ${noun.toLowerCase()}`;
+  return photo.uploaderName ? `${noun} from ${photo.uploaderName}` : `Trip ${noun.toLowerCase()}`;
 }
 
 export function formatDuration(ms: number): string {

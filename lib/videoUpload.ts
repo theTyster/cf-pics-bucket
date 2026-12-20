@@ -33,7 +33,7 @@ export function videoMimeType(file: File): string {
  *
  * A single request can't carry it: Cloudflare caps a request body at 100 MB,
  * which is well under a minute of phone 1080p. Slicing has a second payoff on
- * the kind of network a wedding venue has — a part that fails is 32 MiB to
+ * the kind of network a train or guesthouse has — a part that fails is 32 MiB to
  * redo, not the whole file.
  */
 export async function uploadVideo(
