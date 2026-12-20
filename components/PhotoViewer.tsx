@@ -141,15 +141,20 @@ export default function PhotoViewer({
   const isVideo = photo.kind === "video";
 
   return (
+    // Two layers. The outer one covers the whole page in the album's own dark
+    // colour, so the album can never show around the viewer, and it takes
+    // touches itself (`touch-none`): no dragging the page behind, no pinch or
+    // double-tap zoom. The inner one holds the viewer and is sized to the
+    // visible area, so with the keyboard up it sits exactly above it.
     <div
       data-modal
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      // Sized to the visible area, not the page: with the keyboard up the
-      // viewer shrinks to sit above it, so the photo and the comment box stay
-      // in view and the album behind never shows through.
+      className="fixed inset-0 z-50 touch-none overflow-hidden bg-ink outline-none"
+    >
+    <div
       style={area.height > 0 ? { top: area.offsetTop, height: area.height } : undefined}
-      className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col overflow-hidden bg-ink outline-none"
+      className="absolute inset-x-0 top-0 flex h-dvh flex-col overflow-hidden bg-ink"
     >
       <div className={`flex items-center justify-between px-4 ${typing ? "py-1" : "py-3"}`}>
         <button
@@ -259,11 +264,14 @@ export default function PhotoViewer({
         )}
       </div>
 
+      {/* The comments scroll; the comment box under them does not, so it is
+          always on screen without hunting for it. */}
       <div
-        className={`shrink-0 overflow-y-auto overscroll-contain border-t border-rule bg-ink-raised px-4 pb-3 pt-3 ${
-          typing ? "max-h-[60%]" : "max-h-[45%]"
+        className={`flex shrink-0 flex-col border-t border-rule bg-ink-raised ${
+          typing ? "max-h-[70%]" : "max-h-[55%]"
         }`}
       >
+      <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 pt-3">
         {photo.uploaderName && !typing && (
           <p className="mb-3 text-base text-chalk-dim">Shared by {photo.uploaderName}</p>
         )}
@@ -327,7 +335,12 @@ export default function PhotoViewer({
           </ul>
         )}
 
-        <form onSubmit={handleAddComment} className="mt-3 flex flex-col gap-2">
+      </div>
+
+        <form
+          onSubmit={handleAddComment}
+          className="flex shrink-0 flex-col gap-2 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
+        >
           {authorName.trim() && !editingName ? (
             <p className="text-base text-chalk-dim">
               Commenting as <span className="text-chalk">{authorName.trim()}</span>{" "}
@@ -369,7 +382,7 @@ export default function PhotoViewer({
                 e.currentTarget.form?.requestSubmit();
               }
             }}
-            className="w-full resize-none px-3 py-2 text-base leading-snug"
+            className="w-full touch-pan-y resize-none px-3 py-2 text-base leading-snug"
           />
           <button
             type="submit"
@@ -380,6 +393,7 @@ export default function PhotoViewer({
           </button>
         </form>
       </div>
+    </div>
     </div>
   );
 }

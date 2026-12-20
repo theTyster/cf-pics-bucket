@@ -22,6 +22,10 @@ let current = UNMEASURED;
 
 function measure(): VisibleArea {
   const viewport = window.visualViewport;
+  // Pinch-zoomed, the visible area is a magnified corner of the page, not a
+  // smaller screen. Sizing a layer to it would shrink the layer and read as a
+  // keyboard, so keep the last unzoomed measurement until the zoom ends.
+  if ((viewport?.scale ?? 1) > 1.02) return current;
   const height = Math.round(viewport?.height ?? window.innerHeight);
   const offsetTop = Math.round(viewport?.offsetTop ?? 0);
   const fullHeight = Math.max(window.innerHeight, document.documentElement.clientHeight);
