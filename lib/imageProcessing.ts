@@ -1,7 +1,11 @@
+import { VIEW_MAX_EDGE, worthDisplayCopy } from "./media";
+
 export interface ProcessedImage {
   /** The bytes to store: the guest's file itself, unless it had to be converted. */
   original: Blob;
   thumb: Blob;
+  /** The display copy the viewer shows; null when the original is light enough to be shown itself. */
+  view: Blob | null;
   width: number;
   height: number;
   /** True when the format forced a re-encode, so the caller can say so. */
@@ -21,6 +25,9 @@ const WEB_SAFE_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "
 
 const THUMB_MAX_EDGE = 400;
 const THUMB_QUALITY = 0.75;
+// The display copy is looked at properly, not glanced at in a grid, so it gets
+// a notch more than the thumbnail.
+const VIEW_QUALITY = 0.8;
 // Only reached when a format has to be converted at all — an iPhone HEIC, most
 // often. Full resolution, and high enough that the re-encode is not something
 // you could pick out of a lineup next to the original.
@@ -38,8 +45,9 @@ const FRAME_TIMEOUT_MS = 4000;
 /**
  * Prepares a photo for upload without degrading it.
  *
- * The only thing every photo gets is a 400px thumbnail for the grid — a derived
- * extra, not a replacement. The photo itself is passed through untouched when
+ * What a photo gets on top of itself is a 400px thumbnail for the grid and,
+ * when it is heavy, a 1600px display copy for the viewer — derived extras, not
+ * replacements. The photo itself is passed through untouched when
  * the browser can already display its format, which covers everything a phone
  * or a camera produces except HEIC. HEIC has to be re-encoded or half the
  * guests could not view it, so it becomes a full-resolution JPEG: same pixels,
@@ -53,20 +61,20 @@ export async function processImage(file: File): Promise<ProcessedImage> {
   try {
     const thumb = await drawAndEncode(bitmap, bitmap.width, bitmap.height, THUMB_MAX_EDGE, THUMB_QUALITY);
 
-    if (WEB_SAFE_IMAGE_TYPES.has(file.type)) {
-      return { original: file, thumb: thumb.blob, width: bitmap.width, height: bitmap.height, converted: false };
-    }
-
+    const converted = !WEB_SAFE_IMAGE_TYPES.has(file.type);
     // `null` max edge means "do not scale" — the conversion is a format change
     // only, so the output keeps every pixel the original had.
-    const converted = await drawAndEncode(bitmap, bitmap.width, bitmap.height, null, CONVERT_QUALITY);
-    return {
-      original: converted.blob,
-      thumb: thumb.blob,
-      width: bitmap.width,
-      height: bitmap.height,
-      converted: true,
-    };
+    const original = converted
+      ? (await drawAndEncode(bitmap, bitmap.width, bitmap.height, null, CONVERT_QUALITY)).blob
+      : file;
+
+    // Made here, while the photo is already open, so it costs the uploader a
+    // moment and nobody who looks at the photo afterwards anything.
+    const view = worthDisplayCopy(original.type, original.size)
+      ? (await drawAndEncode(bitmap, bitmap.width, bitmap.height, VIEW_MAX_EDGE, VIEW_QUALITY)).blob
+      : null;
+
+    return { original, thumb: thumb.blob, view, width: bitmap.width, height: bitmap.height, converted };
   } finally {
     bitmap.close();
   }
@@ -82,6 +90,27 @@ export async function makePreviewImage(photo: Blob): Promise<Blob> {
   try {
     const preview = await drawAndEncode(bitmap, bitmap.width, bitmap.height, PREVIEW_MAX_EDGE, PREVIEW_QUALITY);
     return preview.blob;
+  } finally {
+    bitmap.close();
+  }
+}
+
+// The display copy of a photo that is already in the album, made from its
+// stored original. The same picture `processImage` makes at upload.
+//
+// `expected` is the size the album has on record, measured by the browser that
+// uploaded the photo. If this browser opens the file to a different size (an
+// old one that reads a sideways photo sideways, say), the answer is null: a
+// copy that everyone would then be shown is not worth a guess.
+export async function makeViewImage(
+  original: Blob,
+  expected: { width: number; height: number }
+): Promise<Blob | null> {
+  const bitmap = await createImageBitmap(original, { imageOrientation: "from-image" });
+  try {
+    if (bitmap.width !== expected.width || bitmap.height !== expected.height) return null;
+    const view = await drawAndEncode(bitmap, bitmap.width, bitmap.height, VIEW_MAX_EDGE, VIEW_QUALITY);
+    return view.blob;
   } finally {
     bitmap.close();
   }

@@ -22,6 +22,8 @@ export interface PhotoDTO {
   // Slideshow picks: how many people put this forward, and whether I did.
   flagCount: number;
   flagged: boolean;
+  // Whether the photo has a display copy; see `stageUrl` in lib/media.ts.
+  hasView: boolean;
 }
 
 export interface SlideshowInfo {
@@ -145,7 +147,7 @@ export function listPhotos(cursor?: string | null) {
 }
 
 export function uploadPhoto(
-  image: { original: Blob; thumb: Blob; width: number; height: number },
+  image: { original: Blob; thumb: Blob; view: Blob | null; width: number; height: number },
   uploaderName: string,
   taken: { takenAt: number; takenSource: "exif" | "file" } | null
 ) {
@@ -155,6 +157,7 @@ export function uploadPhoto(
     // which is what decides how the file is stored and served back.
     form.append("original", image.original, "original");
     form.append("thumb", image.thumb, "thumb.jpg");
+    if (image.view) form.append("view", image.view, "view.jpg");
     form.append("width", String(image.width));
     form.append("height", String(image.height));
     if (uploaderName) form.append("uploaderName", uploaderName);
@@ -168,6 +171,16 @@ export function uploadPhoto(
 
 export function deletePhoto(id: string) {
   return call<{ ok: true }>(`/api/photos/${id}`, { method: "DELETE" });
+}
+
+// Hands the album a display copy for a photo that was stored without one.
+export function putView(photoId: string, jpeg: Blob) {
+  return call<{ ok: true; stored: boolean }>(`/api/photos/${photoId}/view`, {
+    method: "PUT",
+    headers: { "content-type": "image/jpeg" },
+    body: jpeg,
+    signal: AbortSignal.timeout(2 * 60_000),
+  });
 }
 
 export function setFlag(photoId: string, flagged: boolean, name: string) {
@@ -268,7 +281,9 @@ export function cancelVideoUpload(id: string, uploadId: string) {
   });
 }
 
-export function photoUrl(id: string, variant: "thumb" | "full" | "video"): string {
+// `thumb` is the grid tile, `view` the display copy the viewer shows, `full`
+// the original. Each is a different address, so the browser keeps them apart.
+export function photoUrl(id: string, variant: "thumb" | "view" | "full" | "video"): string {
   return `/api/photos/${id}/file?v=${variant}`;
 }
 

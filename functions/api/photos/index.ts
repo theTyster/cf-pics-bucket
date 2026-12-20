@@ -2,10 +2,13 @@ import type { Env } from "../../_lib/env";
 import { getSession, nameFor } from "../../_lib/session";
 import { json, errorJson } from "../../_lib/json";
 import {
+  MAX_VIEW_BYTES,
   deleteMedia,
   isAllowedImageType,
+  isJpeg,
   origKey,
   thumbKey,
+  viewKey,
   toMediaDTO,
   uploadsClosedReason,
   type MediaRow,
@@ -24,8 +27,8 @@ const MAX_ORIGINAL_BYTES = 32 * 1024 * 1024;
 const MAX_THUMB_BYTES = 1 * 1024 * 1024;
 // Reject oversized bodies from the header, before `formData()` buffers the
 // whole thing into the worker's 128 MB of memory. Generous slack over
-// original + thumb for multipart framing and the other fields.
-const MAX_BODY_BYTES = MAX_ORIGINAL_BYTES + MAX_THUMB_BYTES + 1024 * 1024;
+// original + thumb + display copy for multipart framing and the other fields.
+const MAX_BODY_BYTES = MAX_ORIGINAL_BYTES + MAX_THUMB_BYTES + MAX_VIEW_BYTES + 1024 * 1024;
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env, data, waitUntil }) => {
   const session = getSession(data);
@@ -53,6 +56,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, data, wai
 
   const { results } = await env.DB.prepare(
     `SELECT id, bytes, width, height, uploader_id, uploader_name, created_at, taken_at, kind, mime_type, duration_ms,
+            view_bytes,
             (SELECT COUNT(*) FROM slideshow_flags f WHERE f.photo_id = photos.id) AS flag_count,
             (SELECT COUNT(*) FROM slideshow_flags f WHERE f.photo_id = photos.id AND f.uploader_id = ?) AS flagged_by_me
        FROM photos
@@ -91,6 +95,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
 
   const original = form.get("original");
   const thumb = form.get("thumb");
+  const viewRaw = form.get("view");
   const widthRaw = form.get("width");
   const heightRaw = form.get("height");
   const uploaderNameRaw = form.get("uploaderName");
@@ -120,6 +125,17 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
     typeof uploaderNameRaw === "string" && uploaderNameRaw.trim() ? uploaderNameRaw.trim().slice(0, 80) : null
   );
 
+  // The display copy is an extra. One that is missing or not what it should be
+  // is left out, never a reason to turn the photo away: the viewer shows the
+  // original instead and makes a copy later.
+  const view =
+    viewRaw instanceof File &&
+    viewRaw.size > 0 &&
+    viewRaw.size <= MAX_VIEW_BYTES &&
+    isJpeg(await viewRaw.slice(0, 3).arrayBuffer())
+      ? viewRaw
+      : null;
+
   const id = crypto.randomUUID();
 
   try {
@@ -129,6 +145,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
       // and it is the guest's exact bytes that get stored either way.
       env.PHOTOS.put(origKey(id), original, { httpMetadata: { contentType: original.type } }),
       env.PHOTOS.put(thumbKey(id), thumb, { httpMetadata: { contentType: "image/jpeg" } }),
+      view ? env.PHOTOS.put(viewKey(id), view, { httpMetadata: { contentType: "image/jpeg" } }) : null,
     ]);
   } catch {
     await deleteMedia(env.PHOTOS, id).catch(() => {});
@@ -149,10 +166,22 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
   try {
     await env.DB.prepare(
       `INSERT INTO photos (id, bytes, width, height, uploader_id, uploader_name, created_at, mime_type,
-                           taken_at, taken_source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+                           taken_at, taken_source, view_bytes)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, bytes, width, height, session.uid, uploaderName, createdAt, original.type, takenAt, takenSource)
+      .bind(
+        id,
+        bytes,
+        width,
+        height,
+        session.uid,
+        uploaderName,
+        createdAt,
+        original.type,
+        takenAt,
+        takenSource,
+        view ? view.size : null
+      )
       .run();
   } catch {
     await deleteMedia(env.PHOTOS, id).catch(() => {});
@@ -175,6 +204,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
       downloadToken: await signDownloadToken(id, env.SESSION_SECRET),
       flagCount: 0,
       flagged: false,
+      hasView: view !== null,
     },
   });
 };

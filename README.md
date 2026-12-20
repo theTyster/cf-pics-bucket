@@ -125,6 +125,30 @@ of that photo is then served at `/preview.jpg` **without the password**, so chat
 apps can show it when the link is shared. Nothing else in the album is public.
 Set `url` in `site.config.ts` to the album's address so the preview resolves.
 
+## Three sizes of every photo
+
+Each photo is kept in up to three sizes in the R2 bucket, all under `<id>/`:
+
+- `thumb.jpg`: 400 px, for the grid.
+- `view.jpg`: the display copy, 1600 px and a few hundred kilobytes. This is
+  what the viewer shows.
+- `orig`: the file exactly as it was added. Fetched only by zooming in on the
+  full-screen view, by Download, and by the slideshow rebuild job.
+
+The browser makes the display copy while it uploads the photo. A photo whose
+original is under 1 MB, or a GIF, has none and is shown as it is. A photo from
+before display copies existed gets one the first time anyone opens it: that
+browser has just loaded the original, so it makes the copy and sends it back
+(`PUT /api/photos/<id>/view`). The column `photos.view_bytes` says whether a
+photo has one.
+
+This needs migration 0006. It only adds a column, so apply it before
+deploying; the site that is already live does not mind the extra column:
+
+```bash
+npx wrangler d1 migrations apply germany-trip-pics --remote
+```
+
 ## End-to-end tests
 
 `npm run build && npm run e2e` runs the album in real browsers with Playwright,

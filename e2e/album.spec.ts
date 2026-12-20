@@ -1,9 +1,14 @@
 import { expect, test } from "@playwright/test";
 import {
+  HEAVY_PHOTO,
+  addHeavyPhoto,
+  addHeavyPhotoWithoutDisplayCopy,
   addPhoto,
   addSlideshow,
+  closeUpPicture,
   expectFullyOnScreen,
   expectNoSidewaysScroll,
+  shownPicture,
   signIn,
   uniqueName,
 } from "./helpers";
@@ -81,6 +86,79 @@ test("someone picks their name, adds a photo, comments, edits and picks it for t
   await page.getByRole("button", { name: "Close photo" }).click();
   await expect(page.getByRole("button", { name: "Close photo" })).toBeHidden();
   await expectNoSidewaysScroll(page);
+});
+
+test("a heavy photo opens from its display copy, and the original waits for a zoom", async ({
+  page,
+}, testInfo) => {
+  const name = uniqueName(testInfo, "Eve");
+  await signIn(page, { admin: true, name });
+
+  // Every request for an original. Photos other tests left in the album are
+  // small enough to be shown as they are, so theirs are in here too.
+  const originals: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/file?v=full")) originals.push(request.url());
+  });
+
+  await addHeavyPhoto(page);
+  const tile = page.getByRole("button", { name: `Photo from ${name}` });
+  await expect(tile).toBeVisible({ timeout: 30_000 });
+
+  // The viewer shows the small copy: 1600 pixels on the long side.
+  await tile.click();
+  const picture = shownPicture(page);
+  await expect(picture).toHaveAttribute("src", /\/file\?v=view$/, { timeout: 30_000 });
+  await expect(picture).toHaveJSProperty("naturalWidth", 1600);
+  const id = /\/api\/photos\/([^/]+)\/file/.exec((await picture.getAttribute("src")) ?? "")?.[1];
+  expect(id, "the picture's address names the photo").toBeTruthy();
+  const itsOriginal = () => originals.filter((url) => url.includes(`/api/photos/${id}/`));
+
+  // Opening it full screen still shows the small copy...
+  await picture.click();
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  await expect(done).toBeVisible();
+  await expect(closeUpPicture(page)).toHaveAttribute("src", /\/file\?v=view$/);
+  expect(itsOriginal(), "nothing has asked for the original yet").toEqual([]);
+
+  // ...and zooming in is what brings the original.
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(closeUpPicture(page)).toHaveAttribute("src", /\/file\?v=full$/, { timeout: 30_000 });
+  await expect(closeUpPicture(page)).toHaveJSProperty("naturalWidth", HEAVY_PHOTO.width);
+
+  await done.click();
+  await expect(done).toBeHidden();
+  // A photo this size is not left behind for the tests that follow.
+  expect((await page.request.delete(`/api/photos/${id}`)).ok()).toBe(true);
+});
+
+test("a photo stored without a display copy gets one the first time it is opened", async ({
+  page,
+}, testInfo) => {
+  const name = uniqueName(testInfo, "Fay");
+  await signIn(page, { admin: true, name });
+  const id = await addHeavyPhotoWithoutDisplayCopy(page);
+  await page.reload();
+
+  const tile = page.getByRole("button", { name: `Photo from ${name}` });
+  await expect(tile).toBeVisible({ timeout: 30_000 });
+
+  // The first visit has only the original to show, and hands a copy back.
+  const copyStored = page.waitForResponse(
+    (response) => response.url().endsWith(`/api/photos/${id}/view`) && response.request().method() === "PUT",
+    { timeout: 45_000 }
+  );
+  await tile.click();
+  await expect(shownPicture(page)).toHaveAttribute("src", /\/file\?v=full$/, { timeout: 30_000 });
+  expect((await copyStored).ok(), "the display copy was stored").toBe(true);
+
+  // The next visit gets the copy.
+  await page.reload();
+  await tile.click();
+  await expect(shownPicture(page)).toHaveAttribute("src", /\/file\?v=view$/, { timeout: 30_000 });
+  await expect(shownPicture(page)).toHaveJSProperty("naturalWidth", 1600);
+
+  expect((await page.request.delete(`/api/photos/${id}`)).ok()).toBe(true);
 });
 
 test("the admin selects photos and removes them in one go", async ({ page }, testInfo) => {

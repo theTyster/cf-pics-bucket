@@ -10,6 +10,7 @@ import {
   routeParam,
   thumbKey,
   videoKey,
+  viewKey,
 } from "../../../_lib/media";
 
 // Each variant is a ladder, not a key. Photos uploaded now store the guest's
@@ -18,6 +19,9 @@ import {
 // URL serves both eras, and no back-fill was needed to switch over.
 const VARIANTS = {
   thumb: (id: string) => [thumbKey(id)],
+  // The display copy. A photo that has none is shown as its original, so a
+  // stale page asking for a copy that was never made still gets the photo.
+  view: (id: string) => [viewKey(id), origKey(id), fullKey(id)],
   full: (id: string) => [origKey(id), fullKey(id)],
   video: (id: string) => [videoKey(id)],
   download: (id: string) => [origKey(id), videoKey(id), fullKey(id)],
@@ -28,7 +32,7 @@ type Variant = keyof typeof VARIANTS;
 function parseVariant(url: URL): Variant {
   if (url.searchParams.get("download") === "1") return "download";
   const v = url.searchParams.get("v");
-  return v === "full" || v === "video" || v === "download" ? v : "thumb";
+  return v === "view" || v === "full" || v === "video" || v === "download" ? v : "thumb";
 }
 
 // The bytes under `${id}/orig` and `${id}/video` were supplied by a guest, and
@@ -106,12 +110,15 @@ export const onRequestGet: PagesFunction<Env, "id"> = async ({ params, request, 
   if (!object) return errorJson("Photo not found", 404);
 
   const contentType = safeContentType(key, object.httpMetadata?.contentType);
+  // An original standing in for a display copy that isn't there is not what
+  // this address will serve once the copy exists, so it is not kept for long.
+  const standIn = variant === "view" && key !== viewKey(id);
   const headers = new Headers({
     "content-type": contentType,
     // `private`, not `public`: these photos are behind the guest password, so
     // only the requesting browser may store them. A shared/CDN cache would
     // otherwise hand a year-old copy to someone who never signed in.
-    "cache-control": "private, max-age=31536000, immutable",
+    "cache-control": standIn ? "private, max-age=300" : "private, max-age=31536000, immutable",
     vary: "Cookie",
     "x-content-type-options": "nosniff",
     // Video will not play in iOS Safari at all unless ranges are honoured, and

@@ -40,6 +40,20 @@ export const videoKey = (id: string) => `${id}/video`;
 // they shot it (or a full-resolution JPEG if it arrived as HEIC). Extensionless
 // because the format varies — the content type travels in R2's own metadata.
 export const origKey = (id: string) => `${id}/orig`;
+// A photo's display copy: a 1600px JPEG made in the browser, a few hundred
+// kilobytes where the original is several megabytes. The viewer shows this;
+// the original is fetched only to zoom in or to download. Not every photo has
+// one: a small original is its own display copy.
+export const viewKey = (id: string) => `${id}/view.jpg`;
+// Far above what a 1600px JPEG comes to; the cap is only there so this cannot
+// be used to store something else.
+export const MAX_VIEW_BYTES = 3 * 1024 * 1024;
+
+export function isJpeg(bytes: ArrayBuffer): boolean {
+  const magic = new Uint8Array(bytes.slice(0, 3));
+  return magic[0] === 0xff && magic[1] === 0xd8 && magic[2] === 0xff;
+}
+
 // Legacy. Photos uploaded before originals were kept are a 2048px JPEG render
 // and have no `orig`, so both the viewer and the download fall back to this.
 // Nothing writes it any more.
@@ -81,6 +95,8 @@ export interface MediaRow {
   kind: string;
   mime_type: string | null;
   duration_ms: number | null;
+  // Size of the display copy; null or absent when the photo has none.
+  view_bytes?: number | null;
   // Only the feed query fills these in; a row fresh from an upload has no
   // slideshow picks yet.
   flag_count?: number;
@@ -108,6 +124,9 @@ export interface MediaDTO {
   // device is one of them.
   flagCount: number;
   flagged: boolean;
+  // Whether a display copy is stored (see `viewKey`). The viewer asks for it
+  // only when this says it is there, and makes one when it is missing.
+  hasView: boolean;
 }
 
 export async function toMediaDTO(
@@ -130,6 +149,7 @@ export async function toMediaDTO(
     downloadToken: await signDownloadToken(row.id, secret),
     flagCount: row.flag_count ?? 0,
     flagged: (row.flagged_by_me ?? 0) > 0,
+    hasView: typeof row.view_bytes === "number",
   };
 }
 

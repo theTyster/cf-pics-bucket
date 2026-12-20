@@ -12,7 +12,11 @@ export function uniqueName(testInfo: TestInfo, prefix: string): string {
 
 // A real PNG, built here so the repository holds no photo: a plain coloured
 // rectangle, big enough for the album to draw a thumbnail from.
-export function testPng(width = 96, height = 72): Buffer {
+//
+// `heavy` adds fine grain to every pixel. A PNG cannot squeeze grain out, so
+// the file comes to megabytes, the way a real phone photo does; a JPEG made
+// from it smooths the grain away and stays small.
+export function testPng(width = 96, height = 72, heavy = false): Buffer {
   const crcTable = new Int32Array(256).map((_, n) => {
     let c = n;
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
@@ -36,8 +40,13 @@ export function testPng(width = 96, height = 72): Buffer {
   header.writeUInt32BE(height, 4);
   header[8] = 8; // bit depth
   header[9] = 2; // RGB
-  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 0).map((_, i) => [200, 150, 60][i % 3])]);
-  const pixels = Buffer.concat(Array.from({ length: height }, () => row));
+  const makeRow = () =>
+    Buffer.concat([
+      Buffer.from([0]),
+      Buffer.alloc(width * 3, 0).map((_, i) => [200, 150, 60][i % 3] + (heavy ? Math.floor(Math.random() * 16) : 0)),
+    ]);
+  const flatRow = makeRow();
+  const pixels = Buffer.concat(Array.from({ length: height }, () => (heavy ? makeRow() : flatRow)));
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", header),
@@ -74,6 +83,50 @@ export async function addPhoto(page: Page): Promise<void> {
   await page
     .locator('input[type="file"][accept="image/*"]:not([data-testid="slide-pictures"])')
     .setInputFiles({ name: "test-photo.png", mimeType: "image/png", buffer: testPng() });
+}
+
+// A photo the size a phone takes: bigger than the display copy in both pixels
+// and bytes, so the album makes one for it.
+export const HEAVY_PHOTO = { width: 2000, height: 1500 };
+
+export async function addHeavyPhoto(page: Page): Promise<void> {
+  await page
+    .locator('input[type="file"][accept="image/*"]:not([data-testid="slide-pictures"])')
+    .setInputFiles({
+      name: "heavy-photo.png",
+      mimeType: "image/png",
+      buffer: testPng(HEAVY_PHOTO.width, HEAVY_PHOTO.height, true),
+    });
+}
+
+// The same photo, stored the way the album stored photos before display copies
+// existed: the original and a thumbnail, nothing else.
+export async function addHeavyPhotoWithoutDisplayCopy(page: Page): Promise<string> {
+  const response = await page.request.post("/api/photos", {
+    multipart: {
+      original: {
+        name: "original",
+        mimeType: "image/png",
+        buffer: testPng(HEAVY_PHOTO.width, HEAVY_PHOTO.height, true),
+      },
+      thumb: { name: "thumb.jpg", mimeType: "image/png", buffer: testPng() },
+      width: String(HEAVY_PHOTO.width),
+      height: String(HEAVY_PHOTO.height),
+    },
+  });
+  expect(response.ok(), "the photo was stored").toBe(true);
+  const { photo } = (await response.json()) as { photo: { id: string } };
+  return photo.id;
+}
+
+/** The picture the open viewer is showing right now. */
+export function shownPicture(page: Page): Locator {
+  return page.locator(".yarl__slide_current .yarl__slide_image").first();
+}
+
+/** The picture the full-screen close-up is showing, in front of the viewer. */
+export function closeUpPicture(page: Page): Locator {
+  return page.locator(".yarl__portal .yarl__slide_current .yarl__slide_image").first();
 }
 
 /** As the admin: put a stand-in deck on the album, then pictures of its slides. */

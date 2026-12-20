@@ -1,12 +1,22 @@
 "use client";
 
-import Lightbox, { type Slide } from "yet-another-react-lightbox";
+import { useState, type ReactNode } from "react";
+import Lightbox, { ImageSlide, type RenderSlideProps, type Slide, type SlideImage } from "yet-another-react-lightbox";
 import Inline from "yet-another-react-lightbox/plugins/inline";
 import Video from "yet-another-react-lightbox/plugins/video";
 import Zoom from "yet-another-react-lightbox/plugins/zoom";
 import "yet-another-react-lightbox/styles.css";
 import { photoUrl, type PhotoDTO } from "@/lib/api";
-import { mediaAlt } from "@/lib/media";
+import { displayCopyWidth, mediaAlt, stageUrl } from "@/lib/media";
+import { offerDisplayCopy } from "@/lib/viewBackfill";
+
+// Each photo's slide carries the photo itself, so the slide can pick between
+// its thumbnail, its display copy and its original.
+declare module "yet-another-react-lightbox" {
+  interface GenericSlide {
+    photo?: PhotoDTO;
+  }
+}
 
 // Everything about moving between photos and looking closely at one comes from
 // yet-another-react-lightbox rather than our own touch code: the swipe, the
@@ -33,8 +43,132 @@ function toSlides(photos: PhotoDTO[]): Slide[] {
           ],
           ...(photo.width > 0 && photo.height > 0 ? { width: photo.width, height: photo.height } : {}),
         }
-      : { src: photoUrl(photo.id, "full"), alt: mediaAlt(photo) },
+      : // `src` is what the viewer shows; the size is the original's, which is
+        // what decides how far the close-up can zoom.
+        { src: stageUrl(photo), alt: mediaAlt(photo), width: photo.width, height: photo.height, photo },
   );
+}
+
+// One photo in the viewer, drawn from up to three pictures of it, each
+// replacing the one before as it arrives:
+//
+//   1. the thumbnail, which the grid has already loaded, so there is something
+//      to look at the moment the photo opens;
+//   2. the display copy, a few hundred kilobytes;
+//   3. the original, several megabytes, and only in the close-up (`sharpen`)
+//      once the display copy has run out of pixels: zoomed in, or on a screen
+//      big and dense enough to show the difference.
+//
+// The picture never steps back down: zooming out again keeps the original.
+function PhotoSlide({
+  photo,
+  slide,
+  rect,
+  offset,
+  zoom = 1,
+  sharpen,
+  onClick,
+}: {
+  photo: PhotoDTO;
+  slide: SlideImage;
+  rect: RenderSlideProps["rect"];
+  offset: number;
+  zoom?: number;
+  sharpen: boolean;
+  onClick?: () => void;
+}) {
+  const thumb = photoUrl(photo.id, "thumb");
+  const stage = stageUrl(photo);
+  const original = photoUrl(photo.id, "full");
+  const [shown, setShown] = useState(thumb);
+  // The original would not load although the display copy had; stay on that.
+  const [originalFailed, setOriginalFailed] = useState(false);
+
+  // One step at a time: the original is not asked for until the display copy
+  // is on screen, so a quick zoom never trades a copy that is nearly here for
+  // a long wait on the thumbnail.
+  const wanted =
+    sharpen && offset === 0 && shown !== thumb && !originalFailed && runsOutOfPixels(photo, rect, zoom)
+      ? original
+      : stage;
+  const rank = (src: string) => (src === original ? 2 : src === stage ? 1 : 0);
+  const loading = rank(wanted) > rank(shown) ? wanted : null;
+
+  // Every picture of the photo fills the same box, the one the original would
+  // take, so a sharper one arriving changes nothing but the sharpness.
+  const fit =
+    rect.width / rect.height < photo.width / photo.height
+      ? { width: "100%", height: "auto" }
+      : { width: "auto", height: "100%" };
+
+  return (
+    <>
+      <ImageSlide
+        key="shown"
+        slide={{ ...slide, src: shown }}
+        offset={offset}
+        rect={rect}
+        style={fit}
+        onClick={onClick}
+      />
+      {loading && (
+        <ImageSlide
+          key={loading}
+          slide={{ ...slide, src: loading }}
+          rect={rect}
+          style={{ ...fit, position: "absolute", visibility: "hidden" }}
+          render={{ iconLoading: () => null, iconError: () => null }}
+          onLoad={() => {
+            setShown(loading);
+            // An original shown for want of a display copy: this browser now
+            // has what it takes to make one for everybody else.
+            if (loading === original) offerDisplayCopy(photo);
+          }}
+          onError={() => {
+            // With only the thumbnail to fall back on, say that the photo did
+            // not load. With the display copy on screen, keep it.
+            if (shown === thumb) setShown(loading);
+            else setOriginalFailed(true);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+// A display copy is spread over this many screen pixels per pixel of its own
+// before the original is fetched to replace it. Loose on purpose: at twice its
+// size a photo is still a photo, and the original is ten times the download.
+const STRETCH_BEFORE_ORIGINAL = 2;
+
+function runsOutOfPixels(photo: PhotoDTO, rect: RenderSlideProps["rect"], zoom: number): boolean {
+  // No display copy: the original is already what is on screen.
+  if (!photo.hasView) return false;
+  // Zooming in is asking for detail.
+  if (zoom > 1) return true;
+  const shownWidth = Math.min(rect.width, photo.width * (rect.height / photo.height), photo.width);
+  const screenPixels = shownWidth * (typeof window === "undefined" ? 1 : window.devicePixelRatio || 1);
+  return screenPixels > displayCopyWidth(photo) * STRETCH_BEFORE_ORIGINAL;
+}
+
+// Draws the album's photos with `PhotoSlide`; anything else (a video, a slide
+// of the slideshow) is left to the library.
+function photoSlideRenderer(sharpen: boolean, onTap?: (photo: PhotoDTO) => void) {
+  return function renderPhotoSlide({ slide, rect, offset, zoom }: RenderSlideProps): ReactNode {
+    const photo = slide.photo;
+    if (!photo || photo.kind !== "photo" || !(photo.width > 0 && photo.height > 0)) return undefined;
+    return (
+      <PhotoSlide
+        photo={photo}
+        slide={slide as SlideImage}
+        rect={rect}
+        offset={offset}
+        zoom={zoom}
+        sharpen={sharpen}
+        onClick={onTap && offset === 0 ? () => onTap(photo) : undefined}
+      />
+    );
+  };
 }
 
 // The album's own colours instead of the library's black.
@@ -63,6 +197,9 @@ export function PhotoCarousel({ photos, index, onView, onTap }: Props & { onTap:
       inline={{ style: { width: "100%", height: "100%" } }}
       slides={toSlides(photos)}
       index={index}
+      // The stage never fetches an original: the display copy has more pixels
+      // than the stage does. A tap opens the close-up, where zooming lives.
+      render={{ slide: photoSlideRenderer(false, (photo) => onTap(photos.indexOf(photo))) }}
       on={{
         view: ({ index: viewed }) => onView(viewed),
         click: ({ index: tapped }) => onTap(tapped),
@@ -86,6 +223,7 @@ export function PhotoCloseUp({ photos, index, onView, onClose }: Props & { onClo
       plugins={[Zoom, Video]}
       slides={toSlides(photos)}
       index={index}
+      render={{ slide: photoSlideRenderer(true) }}
       on={{ view: ({ index: viewed }) => onView(viewed) }}
       carousel={{ finite: true, preload: 1 }}
       controller={{ closeOnPullDown: true, closeOnBackdropClick: false }}

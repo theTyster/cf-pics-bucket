@@ -5,7 +5,6 @@ import {
   addComment,
   deleteComment,
   editComment,
-  photoUrl,
   setPreview,
   deletePhoto,
   downloadUrl,
@@ -20,6 +19,7 @@ import { hidePickNotice, usePickNoticeHidden } from "@/lib/pickNoticeStore";
 import { useSession } from "@/lib/sessionStore";
 import { useVisibleArea } from "@/lib/viewportStore";
 import { makePreviewImage } from "@/lib/imageProcessing";
+import { stageUrl } from "@/lib/media";
 import { site } from "@/site.config";
 import { PhotoCarousel, PhotoCloseUp } from "./PhotoCarousel";
 
@@ -253,7 +253,9 @@ function PhotoDetails({ photo, typing }: { photo: PhotoDTO; typing: boolean }) {
     setPreviewState("saving");
     setError(null);
     try {
-      const res = await fetch(photoUrl(photo.id, "full"));
+      // The picture the viewer is already showing: bigger than the preview
+      // needs, and in the browser's cache by now.
+      const res = await fetch(stageUrl(photo));
       if (!res.ok) throw new Error("The photo didn't load.");
       await setPreview(await makePreviewImage(await res.blob()));
       setPreviewState("saved");
