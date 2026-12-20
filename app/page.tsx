@@ -193,7 +193,6 @@ export default function Page() {
         // Keyed by photo: moving to the next one starts the viewer fresh (the
         // half-typed comment, the error line, the blur-up) with no reset code.
         <PhotoViewer
-          key={openId}
           photos={photos}
           currentId={openId}
           onClose={() => setOpenId(null)}
