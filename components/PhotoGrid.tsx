@@ -131,6 +131,14 @@ export default function PhotoGrid({
                 )}
               </span>
             )}
+            {photo.flagCount > 0 && !selectionMode && (
+              // Somebody has put this one forward for the slideshow.
+              <span className="pointer-events-none absolute right-1 top-1 flex items-center gap-0.5 rounded-sm bg-ink/70 px-1.5 py-0.5 text-sm text-foil">
+                <span aria-hidden="true">★</span>
+                {photo.flagCount > 1 && photo.flagCount}
+                <span className="sr-only">Picked for the slideshow</span>
+              </span>
+            )}
             {selectionMode && (
               <span
                 aria-hidden="true"

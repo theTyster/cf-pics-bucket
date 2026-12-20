@@ -35,7 +35,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, data }) =
   // landed in R2 — a row is created when a multipart upload starts, which can be
   // minutes before it finishes.
   let where = "deleted_at IS NULL AND status = 'ready'";
-  const params: (string | number)[] = [];
+  const params: (string | number)[] = [session.uid];
   if (cursorParam) {
     const [createdAtStr, id] = cursorParam.split(":");
     const createdAt = Number(createdAtStr);
@@ -46,7 +46,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, data }) =
   params.push(limit);
 
   const { results } = await env.DB.prepare(
-    `SELECT id, bytes, width, height, uploader_id, uploader_name, created_at, kind, mime_type, duration_ms
+    `SELECT id, bytes, width, height, uploader_id, uploader_name, created_at, kind, mime_type, duration_ms,
+            (SELECT COUNT(*) FROM slideshow_flags f WHERE f.photo_id = photos.id) AS flag_count,
+            (SELECT COUNT(*) FROM slideshow_flags f WHERE f.photo_id = photos.id AND f.uploader_id = ?) AS flagged_by_me
        FROM photos
       WHERE ${where}
       ORDER BY created_at DESC, id DESC
@@ -150,6 +152,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
       createdAt,
       canDelete: true,
       downloadToken: await signDownloadToken(id, env.SESSION_SECRET),
+      flagCount: 0,
+      flagged: false,
     },
   });
 };

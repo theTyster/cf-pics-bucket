@@ -79,6 +79,10 @@ export interface MediaRow {
   kind: string;
   mime_type: string | null;
   duration_ms: number | null;
+  // Only the feed query fills these in; a row fresh from an upload has no
+  // slideshow picks yet.
+  flag_count?: number;
+  flagged_by_me?: number;
 }
 
 export interface MediaDTO {
@@ -96,6 +100,10 @@ export interface MediaDTO {
   createdAt: number;
   canDelete: boolean;
   downloadToken: string;
+  // Slideshow picks: how many people put this photo forward, and whether this
+  // device is one of them.
+  flagCount: number;
+  flagged: boolean;
 }
 
 export async function toMediaDTO(
@@ -115,6 +123,8 @@ export async function toMediaDTO(
     createdAt: row.created_at,
     canDelete: session.role === "admin" || row.uploader_id === session.uid,
     downloadToken: await signDownloadToken(row.id, secret),
+    flagCount: row.flag_count ?? 0,
+    flagged: (row.flagged_by_me ?? 0) > 0,
   };
 }
 

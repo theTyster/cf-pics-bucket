@@ -12,6 +12,17 @@ export interface PhotoDTO {
   createdAt: number;
   canDelete: boolean;
   downloadToken: string;
+  // Slideshow picks: how many people put this forward, and whether I did.
+  flagCount: number;
+  flagged: boolean;
+}
+
+export interface SlideshowInfo {
+  available: boolean;
+  updatedAt: number | null;
+  bytes: number | null;
+  pickCount: number;
+  canReplace: boolean;
 }
 
 export interface UploadedPart {
@@ -84,6 +95,24 @@ export function uploadPhoto(
 
 export function deletePhoto(id: string) {
   return call<{ ok: true }>(`/api/photos/${id}`, { method: "DELETE" });
+}
+
+export function setFlag(photoId: string, flagged: boolean, name: string) {
+  return call<{ flagged: boolean; flagCount: number }>(`/api/photos/${photoId}/flag`, {
+    method: flagged ? "PUT" : "DELETE",
+    headers: { "content-type": "application/json" },
+    body: flagged ? JSON.stringify({ name }) : undefined,
+  });
+}
+
+export function getSlideshow() {
+  return call<SlideshowInfo>("/api/slideshow");
+}
+
+export const SLIDESHOW_FILE_URL = "/api/slideshow/file";
+
+export function replaceSlideshow(file: File) {
+  return call<{ ok: true }>(SLIDESHOW_FILE_URL, { method: "PUT", body: file });
 }
 
 export function listComments(photoId: string) {

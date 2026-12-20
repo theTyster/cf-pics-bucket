@@ -19,6 +19,7 @@ export const onRequestDelete: PagesFunction<Env, "id"> = async ({ params, env, d
   await env.DB.batch([
     env.DB.prepare(`UPDATE photos SET deleted_at = ? WHERE id = ?`).bind(now, id),
     env.DB.prepare(`UPDATE comments SET deleted_at = ? WHERE photo_id = ? AND deleted_at IS NULL`).bind(now, id),
+    env.DB.prepare(`DELETE FROM slideshow_flags WHERE photo_id = ?`).bind(id),
   ]);
   // Delete the whole `${id}/` prefix rather than a hardcoded pair of keys, so
   // this keeps working as items grow variants — a video has no full.jpg, and an

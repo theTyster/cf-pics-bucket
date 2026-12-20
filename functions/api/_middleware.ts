@@ -1,6 +1,7 @@
 import type { Env } from "../_lib/env";
 import { parseCookie, verifySession, verifyDownloadToken, SESSION_COOKIE } from "../_lib/session";
 import { errorJson } from "../_lib/json";
+import { TICKET_HEADER, isConfigured } from "../_lib/slideshow";
 
 // Signing in and signing out must work without a valid session: /api/login is
 // how you get one, and /api/logout has to be able to clear a cookie whose
@@ -25,9 +26,22 @@ async function hasValidDownloadToken(url: URL, env: Env): Promise<boolean> {
   return verifyDownloadToken(token, match[1], env.SESSION_SECRET);
 }
 
+// The slideshow rebuild job has no session. It carries a short-lived ticket in
+// a header instead, and only these routes will look at one; each of them checks
+// the ticket against the database itself before doing anything.
+function isTicketRoute(request: Request, url: URL): boolean {
+  if (!request.headers.get(TICKET_HEADER)) return false;
+  const path = url.pathname.replace(/\/+$/, "");
+  if (path === "/api/slideshow/file") return request.method === "PUT";
+  return path.startsWith("/api/machine/") && request.method === "GET";
+}
+
 export const onRequest: PagesFunction<Env> = async (context) => {
   const url = new URL(context.request.url);
+  // Nothing opens until the passwords and the signing secret have been set.
+  if (!isConfigured(context.env)) return errorJson("This album isn't set up yet.", 503);
   if (PUBLIC_PATHS.has(url.pathname.replace(/\/+$/, ""))) return context.next();
+  if (isTicketRoute(context.request, url)) return context.next();
   if (await hasValidDownloadToken(url, context.env)) return context.next();
 
   const token = parseCookie(context.request.headers.get("Cookie"), SESSION_COOKIE);

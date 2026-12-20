@@ -5,6 +5,7 @@ import LoginScreen from "@/components/LoginScreen";
 import PhotoGrid from "@/components/PhotoGrid";
 import PhotoViewer from "@/components/PhotoViewer";
 import SelectionBar from "@/components/SelectionBar";
+import SlideshowPanel from "@/components/SlideshowPanel";
 import UploadButton from "@/components/UploadButton";
 import { listPhotos, logout, ApiError, type PhotoDTO } from "@/lib/api";
 
@@ -79,6 +80,10 @@ export default function Page() {
       next.delete(id);
       return next;
     });
+  }
+
+  function handleFlagChange(id: string, flagged: boolean, flagCount: number) {
+    setPhotos((prev) => prev.map((p) => (p.id === id ? { ...p, flagged, flagCount } : p)));
   }
 
   function toggleSelect(id: string) {
@@ -193,6 +198,8 @@ export default function Page() {
         </p>
       )}
 
+      <SlideshowPanel />
+
       <PhotoGrid
         photos={photos}
         onSelect={setSelectedId}
@@ -226,6 +233,7 @@ export default function Page() {
           onClose={() => setSelectedId(null)}
           onNavigate={setSelectedId}
           onDeleted={handleDeleted}
+          onFlagChange={handleFlagChange}
         />
       )}
     </div>

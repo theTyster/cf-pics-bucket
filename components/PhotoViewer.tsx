@@ -8,6 +8,7 @@ import {
   downloadUrl,
   listComments,
   photoUrl,
+  setFlag,
   ApiError,
   type CommentDTO,
   type PhotoDTO,
@@ -21,12 +22,14 @@ export default function PhotoViewer({
   onClose,
   onNavigate,
   onDeleted,
+  onFlagChange,
 }: {
   photos: PhotoDTO[];
   currentId: string;
   onClose: () => void;
   onNavigate: (id: string) => void;
   onDeleted: (id: string) => void;
+  onFlagChange: (id: string, flagged: boolean, flagCount: number) => void;
 }) {
   const index = photos.findIndex((p) => p.id === currentId);
   const photo = photos[index];
@@ -42,6 +45,7 @@ export default function PhotoViewer({
   const [deleting, setDeleting] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
   const [fullLoaded, setFullLoaded] = useState(false);
+  const [flagging, setFlagging] = useState(false);
 
   useEffect(() => {
     // Deliberately an effect, not a lazy useState initializer: this runs
@@ -116,6 +120,20 @@ export default function PhotoViewer({
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "The photo wasn't removed.");
       setDeleting(false);
+    }
+  }
+
+  async function handleToggleFlag() {
+    if (!photo || flagging) return;
+    setFlagging(true);
+    setError(null);
+    try {
+      const res = await setFlag(photo.id, !photo.flagged, authorName.trim());
+      onFlagChange(photo.id, res.flagged, res.flagCount);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "That didn't save. Try again.");
+    } finally {
+      setFlagging(false);
     }
   }
 
@@ -268,6 +286,23 @@ export default function PhotoViewer({
           <p className="mb-3 text-base text-chalk-dim">Shared by {photo.uploaderName}</p>
         )}
 
+        {!isVideo && (
+          <button
+            type="button"
+            onClick={handleToggleFlag}
+            disabled={flagging}
+            aria-pressed={photo.flagged}
+            className={`mb-3 w-full rounded-sm border px-4 py-3 text-base font-semibold disabled:opacity-60 ${
+              photo.flagged ? "border-foil bg-foil text-ink" : "border-foil text-foil"
+            }`}
+          >
+            <span aria-hidden="true">★ </span>
+            {photo.flagged ? "In your slideshow picks" : "Add to slideshow"}
+            {photo.flagCount > (photo.flagged ? 1 : 0) &&
+              ` · ${photo.flagCount} ${photo.flagCount === 1 ? "pick" : "picks"}`}
+          </button>
+        )}
+
         {error && (
           <p role="alert" className="mb-2 text-base text-alarm">
             {error}
@@ -277,7 +312,10 @@ export default function PhotoViewer({
         {commentsLoading ? (
           <p className="py-2 text-base text-chalk-dim">Loading comments…</p>
         ) : comments.length === 0 ? (
-          <p className="py-2 text-base text-chalk-dim">No comments yet.</p>
+          <p className="py-2 text-base leading-relaxed text-chalk-dim">
+            No comments yet. Tell the story behind this one: where you were, who&apos;s in it, what happened.
+            Comments help caption the trip slideshow.
+          </p>
         ) : (
           <ul className="flex flex-col gap-3">
             {comments.map((comment) => (
@@ -315,7 +353,7 @@ export default function PhotoViewer({
             <input
               type="text"
               aria-label="Your comment"
-              placeholder="Add a comment…"
+              placeholder="Where was this? What happened?"
               value={commentBody}
               onChange={(e) => setCommentBody(e.target.value)}
               className="flex-1 px-3 py-2 text-base"
