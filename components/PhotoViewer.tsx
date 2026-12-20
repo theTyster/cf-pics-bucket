@@ -119,10 +119,10 @@ export default function PhotoViewer({
             <a
               href={downloadUrl(photo.id, photo.downloadToken)}
               download
-              aria-label={isVideo ? "Save video" : "Save photo"}
+              aria-label={isVideo ? "Download video" : "Download photo"}
               className="whitespace-nowrap rounded-full bg-chalk/10 px-4 py-3 text-base text-chalk"
             >
-              Save
+              Download
             </a>
             {photo.canDelete && (
               <button
