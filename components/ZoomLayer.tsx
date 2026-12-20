@@ -16,18 +16,7 @@ export default function ZoomLayer({
   onClose: () => void;
 }) {
   return (
-    <div className="absolute inset-0 z-30 flex flex-col bg-ink">
-      <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3">
-        <p className="text-base text-chalk-dim">Pinch or double-tap to zoom</p>
-        <button
-          type="button"
-          autoFocus
-          onClick={onClose}
-          className="whitespace-nowrap rounded-full bg-chalk/10 px-5 py-3 text-base font-semibold text-chalk"
-        >
-          Done
-        </button>
-      </div>
+    <div className="absolute inset-0 z-30 flex flex-col bg-ink pt-[env(safe-area-inset-top)]">
       <div className="min-h-0 flex-1">
         <TransformWrapper
           minScale={1}
@@ -43,6 +32,20 @@ export default function ZoomLayer({
             <img src={src} alt={alt} draggable={false} className="h-full w-full object-contain" />
           </TransformComponent>
         </TransformWrapper>
+      </div>
+      {/* The hint and Done sit under the photo, not above it: the top of a
+          phone screen is where the camera and sensors are, and a bar there
+          ends up behind them. */}
+      <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        <p className="text-base text-chalk-dim">Pinch or double-tap to zoom</p>
+        <button
+          type="button"
+          autoFocus
+          onClick={onClose}
+          className="whitespace-nowrap rounded-full bg-chalk/10 px-5 py-3 text-base font-semibold text-chalk"
+        >
+          Done
+        </button>
       </div>
     </div>
   );
