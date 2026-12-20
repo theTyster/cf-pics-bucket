@@ -13,9 +13,11 @@ import { createStore, useStore } from "./store";
 // of names there is to pick from. Loaded when the album opens.
 export interface SessionState extends SessionInfo {
   loaded: boolean;
+  /** True when asking the server who this is did not work. */
+  failed: boolean;
 }
 
-const EMPTY: SessionState = { loaded: false, role: "guest", name: null, named: false, people: [] };
+const EMPTY: SessionState = { loaded: false, failed: false, role: "guest", name: null, named: false, people: [] };
 
 const sessionStore = createStore<SessionState>(EMPTY);
 
@@ -24,7 +26,7 @@ export function useSession(): SessionState {
 }
 
 function apply(info: SessionInfo): void {
-  sessionStore.set({ ...info, loaded: true });
+  sessionStore.set({ ...info, loaded: true, failed: false });
   // The picked name also fills the "your name" the rest of the app sends.
   if (info.name) setStoredName(info.name);
 }
@@ -33,7 +35,8 @@ export function loadSession(): void {
   getSessionInfo()
     .then(apply)
     .catch(() => {
-      // The album still works without it; nobody is asked who they are.
+      // The album still works without it; the header says so and offers a retry.
+      sessionStore.set((prev) => ({ ...prev, failed: true }));
     });
 }
 

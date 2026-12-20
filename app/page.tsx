@@ -9,7 +9,7 @@ import SlideshowPanel from "@/components/SlideshowPanel";
 import UploadButton from "@/components/UploadButton";
 import { addPhoto, loadFirstPage, loadMore, removePhoto, signOut, useAlbum } from "@/lib/albumStore";
 import { loadComments } from "@/lib/commentsStore";
-import { needsToPick, useSession } from "@/lib/sessionStore";
+import { loadSession, needsToPick, useSession } from "@/lib/sessionStore";
 import WhoScreen from "@/components/WhoScreen";
 import { site } from "@/site.config";
 
@@ -139,7 +139,9 @@ export default function Page() {
             </button>
           ) : (
             <div className="flex items-baseline gap-4">
-              {(session.people.length > 0 || session.role === "admin") && (
+              {/* Always there once known, so there is one obvious place to see
+                  who you are signed in as and to change it. */}
+              {session.loaded ? (
                 <button
                   type="button"
                   onClick={() => setSwitching(true)}
@@ -148,6 +150,16 @@ export default function Page() {
                 >
                   {session.name ?? "Guest"}
                 </button>
+              ) : (
+                session.failed && (
+                  <button
+                    type="button"
+                    onClick={loadSession}
+                    className="text-base text-alarm underline underline-offset-4"
+                  >
+                    Names didn&apos;t load
+                  </button>
+                )
               )}
               <button
                 type="button"

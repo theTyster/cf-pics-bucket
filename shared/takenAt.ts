@@ -10,6 +10,19 @@ export const EXIF_HEAD_BYTES = 512 * 1024;
 const EARLIEST = Date.UTC(2000, 0, 1);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// exifr hands a date back as a Date built from the camera's wall-clock time in
+// whatever zone this code happens to run in (the phone's, or UTC on the
+// server). Reading it back with the same zone's getters recovers the wall-clock
+// time exactly, wherever this runs, in the form EXIF wrote it.
+function wallClock(stamp: unknown): unknown {
+  if (!(stamp instanceof Date) || Number.isNaN(stamp.getTime())) return stamp;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return (
+    `${stamp.getFullYear()}:${two(stamp.getMonth() + 1)}:${two(stamp.getDate())} ` +
+    `${two(stamp.getHours())}:${two(stamp.getMinutes())}:${two(stamp.getSeconds())}`
+  );
+}
+
 /** A time worth trusting as "when this was taken": not before 2000, not in the future. */
 export function plausibleTakenAt(value: unknown, now: number): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
@@ -49,18 +62,13 @@ export async function inspectTakenAt(head: ArrayBuffer, now: number): Promise<Ta
     // Loaded only when a photo is actually read, so nothing else waits on it
     // and a problem inside it can only ever cost this one answer.
     const { parse } = await import("exifr/dist/lite.esm.mjs");
-    const tags = await parse(head, {
-      pick: ["DateTimeOriginal", "CreateDate", "OffsetTimeOriginal", "OffsetTimeDigitized", "OffsetTime"],
-      reviveValues: false,
-    });
+    // No options on purpose: asking exifr's lite build for particular tags
+    // throws inside it, while its defaults read the EXIF block as is.
+    const tags = await parse(head);
     if (!tags) return { takenAt: null, note: "no exif tags" };
     const stamp = tags.DateTimeOriginal ?? tags.CreateDate;
-    if (stamp === undefined) return { takenAt: null, note: `no date tag (${Object.keys(tags).join(",")})`.slice(0, 80) };
-    // Some builds hand the date back already turned into a Date.
-    const time =
-      stamp instanceof Date
-        ? stamp.getTime()
-        : exifTime(stamp, tags.OffsetTimeOriginal ?? tags.OffsetTimeDigitized ?? tags.OffsetTime);
+    if (stamp === undefined) return { takenAt: null, note: `no date tag (${Object.keys(tags).length} tags)` };
+    const time = exifTime(wallClock(stamp), tags.OffsetTimeOriginal ?? tags.OffsetTimeDigitized ?? tags.OffsetTime);
     const takenAt = plausibleTakenAt(time, now);
     return takenAt !== null ? { takenAt, note: "ok" } : { takenAt: null, note: `unreadable date (${String(stamp)})`.slice(0, 80) };
   } catch (err) {

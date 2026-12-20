@@ -53,6 +53,13 @@ export default function WhoScreen({ onDone, onCancel }: { onDone: () => void; on
           </p>
         )}
 
+        {session.people.length === 0 && session.role !== "admin" && (
+          <p className="text-lg leading-relaxed text-chalk-dim">
+            No names are on the list yet. Whoever runs the album adds them after signing in with the admin
+            password.
+          </p>
+        )}
+
         <ul className="flex flex-col gap-2">
           {session.people.map((person) => (
             <li key={person.id} className="flex items-stretch gap-2">
