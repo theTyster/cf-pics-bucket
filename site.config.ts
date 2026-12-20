@@ -28,6 +28,13 @@ export const site = {
     heading: "Trip slideshow",
     pickLabel: "Add to slideshow",
     pickedLabel: "In your slideshow picks",
+    // Shown once someone picks a photo, until they tick "don't remind me".
+    pickedNotice: {
+      title: "Added to the slideshow picks",
+      body: "The slideshow is put together again twice a day from everyone's picks and comments, so this photo will be in the next one.",
+      dismiss: "Don't remind me again",
+      ok: "Got it",
+    },
     nudge: "Leave a comment too, like where you were and who's in it, so it gets a good caption.",
     emptyComments:
       "No comments yet. Tell the story behind this one: where you were, who's in it, what happened. Comments help caption the slideshow.",

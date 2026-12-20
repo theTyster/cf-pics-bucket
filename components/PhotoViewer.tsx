@@ -15,6 +15,7 @@ import { mediaAlt } from "@/lib/media";
 import { appendComment, removeComment, useComments } from "@/lib/commentsStore";
 import { setPhotoFlag } from "@/lib/albumStore";
 import { setStoredName, useStoredName } from "@/lib/storedName";
+import { hidePickNotice, usePickNoticeHidden } from "@/lib/pickNoticeStore";
 import { useVisibleArea } from "@/lib/viewportStore";
 import { site } from "@/site.config";
 import ZoomLayer from "./ZoomLayer";
@@ -52,6 +53,11 @@ export default function PhotoViewer({
   // A tap on the photo opens it by itself for zooming. Swiping and the arrows
   // stay with this view; the zoom view has neither.
   const [zooming, setZooming] = useState(false);
+  // The note that explains what a slideshow pick does. A native <dialog>: the
+  // browser handles the backdrop, focus and Escape.
+  const noticeRef = useRef<HTMLDialogElement>(null);
+  const noticeHidden = usePickNoticeHidden();
+  const [dontRemind, setDontRemind] = useState(false);
   const area = useVisibleArea();
   const typing = area.keyboardOpen;
 
@@ -60,6 +66,8 @@ export default function PhotoViewer({
   // opens, so these reach this handler without a listener on the window. The
   // page behind is kept from scrolling by a rule in globals.css.
   function handleKeyDown(e: KeyboardEvent) {
+    // Escape inside the pick note closes the note, not the photo.
+    if (noticeRef.current?.open) return;
     if (e.key === "Escape") {
       if (zooming) setZooming(false);
       else onClose();
@@ -110,6 +118,7 @@ export default function PhotoViewer({
     try {
       const res = await setFlag(photo.id, !photo.flagged, authorName.trim());
       setPhotoFlag(photo.id, res.flagged, res.flagCount);
+      if (res.flagged && !noticeHidden) noticeRef.current?.showModal();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "That didn't save. Try again.");
     } finally {
@@ -410,6 +419,38 @@ export default function PhotoViewer({
             {posting ? "Posting…" : "Post comment"}
           </button>
         </form>
+      {site.slideshow.enabled && (
+        <dialog
+          ref={noticeRef}
+          aria-labelledby="pick-notice-title"
+          onClose={() => {
+            if (dontRemind) hidePickNotice();
+          }}
+          className="m-auto w-[min(22rem,90vw)] rounded-sm border border-rule bg-ink-raised p-5 text-chalk backdrop:bg-black/60"
+        >
+          <h2 id="pick-notice-title" className="text-lg font-semibold text-foil">
+            {site.slideshow.pickedNotice.title}
+          </h2>
+          <p className="mt-2 text-base leading-relaxed">{site.slideshow.pickedNotice.body}</p>
+          <form method="dialog" className="mt-4 flex flex-col gap-4">
+            <label className="flex items-center gap-3 text-base text-chalk-dim">
+              <input
+                type="checkbox"
+                checked={dontRemind}
+                onChange={(e) => setDontRemind(e.target.checked)}
+                className="h-6 w-6 shrink-0 accent-foil"
+              />
+              {site.slideshow.pickedNotice.dismiss}
+            </label>
+            <button
+              type="submit"
+              className="w-full rounded-sm bg-foil px-4 py-3 text-base font-semibold text-ink"
+            >
+              {site.slideshow.pickedNotice.ok}
+            </button>
+          </form>
+        </dialog>
+      )}
       {zooming && !isVideo && (
         <ZoomLayer
           src={photoUrl(photo.id, "full")}
