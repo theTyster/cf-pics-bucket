@@ -19,9 +19,21 @@ const karla = Karla({
   subsets: ["latin"],
 });
 
+// The picture a chat app shows when the album's link is shared. /preview.jpg is
+// the one thing the album serves without the password, and only once the admin
+// has chosen a photo for it; until then there is nothing there and the link
+// shows as plain text.
 export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
   title: site.metaTitle,
   description: site.description,
+  openGraph: {
+    title: site.metaTitle,
+    description: site.description,
+    type: "website",
+    images: ["/preview.jpg"],
+  },
+  twitter: { card: "summary_large_image", images: ["/preview.jpg"] },
 };
 
 export const viewport: Viewport = {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ApiError } from "@/lib/api";
+import { ApiError, removePreview } from "@/lib/api";
 import { addPerson, choosePerson, removePerson, useSession } from "@/lib/sessionStore";
 
 // "Who are you?" Shown once after the password, and again from the header when
@@ -124,6 +124,29 @@ export default function WhoScreen({ onDone, onCancel }: { onDone: () => void; on
               </button>
             </div>
           </form>
+        )}
+
+        {session.role === "admin" && (
+          <div className="flex flex-col gap-2 border-t border-rule pt-4">
+            <p className="text-base leading-relaxed text-chalk-dim">
+              Link preview: open a photo and tap &quot;Use as the link preview&quot; to choose the picture shown
+              when the album&apos;s link is shared. That one picture is visible without the password.
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm("Take the link preview photo down?")) {
+                  void run(async () => {
+                    await removePreview();
+                  }, false);
+                }
+              }}
+              className="self-start rounded-sm border border-rule px-4 py-3 text-base text-chalk-dim disabled:opacity-60"
+            >
+              Take the preview photo down
+            </button>
+          </div>
         )}
 
         {onCancel && (

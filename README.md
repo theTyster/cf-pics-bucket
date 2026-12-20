@@ -99,3 +99,16 @@ SELECT p.id, p.uploader_name, p.created_at,
    AND EXISTS (SELECT 1 FROM slideshow_flags f WHERE f.photo_id = p.id)
  ORDER BY p.created_at;
 ```
+
+## People and the link preview
+
+After the album password a visitor picks their name from a list (or "Guest").
+The admin keeps that list on the "Who are you?" screen; names live in the
+`people` table, never in this repository. A picked name is the same identity on
+every device. This is convenience between people who trust each other, not
+security: anyone with the album password can pick any name.
+
+The admin can also open a photo and tap "Use as the link preview". A small copy
+of that photo is then served at `/preview.jpg` **without the password**, so chat
+apps can show it when the link is shared. Nothing else in the album is public.
+Set `url` in `site.config.ts` to the album's address so the preview resolves.

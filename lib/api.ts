@@ -115,6 +115,23 @@ export function removePerson(id: string) {
   return call<{ ok: true }>(`/api/people/${id}`, { method: "DELETE" });
 }
 
+// The link preview photo: whether one is set, setting it, taking it down.
+export function getPreview() {
+  return call<{ set: boolean }>("/api/preview");
+}
+
+export function setPreview(image: Blob) {
+  return call<{ set: boolean }>("/api/preview", {
+    method: "PUT",
+    headers: { "content-type": "image/jpeg" },
+    body: image,
+  });
+}
+
+export function removePreview() {
+  return call<{ set: boolean }>("/api/preview", { method: "DELETE" });
+}
+
 export function logout() {
   return call<{ ok: true }>("/api/logout", { method: "POST" });
 }

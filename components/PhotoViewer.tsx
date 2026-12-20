@@ -5,6 +5,8 @@ import {
   addComment,
   deleteComment,
   editComment,
+  photoUrl,
+  setPreview,
   deletePhoto,
   downloadUrl,
   setFlag,
@@ -17,6 +19,7 @@ import { setStoredName, useStoredName } from "@/lib/storedName";
 import { hidePickNotice, usePickNoticeHidden } from "@/lib/pickNoticeStore";
 import { useSession } from "@/lib/sessionStore";
 import { useVisibleArea } from "@/lib/viewportStore";
+import { makePreviewImage } from "@/lib/imageProcessing";
 import { site } from "@/site.config";
 import { PhotoCarousel, PhotoCloseUp } from "./PhotoCarousel";
 
@@ -198,6 +201,8 @@ function PhotoDetails({ photo, typing }: { photo: PhotoDTO; typing: boolean }) {
   // The one comment being reworded, and its text while that happens.
   const [editing, setEditing] = useState<{ id: string; body: string; saving: boolean } | null>(null);
   const [flagging, setFlagging] = useState(false);
+  const isAdmin = useSession().role === "admin";
+  const [preview, setPreviewState] = useState<"idle" | "saving" | "saved">("idle");
   // The note that explains what a slideshow pick does. A native <dialog>: the
   // browser handles the backdrop, focus and Escape.
   const noticeRef = useRef<HTMLDialogElement>(null);
@@ -235,6 +240,29 @@ function PhotoDetails({ photo, typing }: { photo: PhotoDTO; typing: boolean }) {
     }
   }
 
+  // Admin only: make this photo the picture chat apps show for the album's
+  // link. It says plainly what that means before anything is made public.
+  async function handleUseAsPreview() {
+    if (preview === "saving") return;
+    const ok = window.confirm(
+      "Use this photo as the link preview?\n\n" +
+        "A small copy of it will be visible to anyone who has the album's link, without the password. " +
+        "The rest of the album stays behind the password."
+    );
+    if (!ok) return;
+    setPreviewState("saving");
+    setError(null);
+    try {
+      const res = await fetch(photoUrl(photo.id, "full"));
+      if (!res.ok) throw new Error("The photo didn't load.");
+      await setPreview(await makePreviewImage(await res.blob()));
+      setPreviewState("saved");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "The link preview wasn't changed.");
+      setPreviewState("idle");
+    }
+  }
+
   async function handleSaveEdit() {
     if (!editing || editing.saving || !editing.body.trim()) return;
     setEditing({ ...editing, saving: true });
@@ -269,6 +297,21 @@ function PhotoDetails({ photo, typing }: { photo: PhotoDTO; typing: boolean }) {
           {photo.flagged ? site.slideshow.pickedLabel : site.slideshow.pickLabel}
           {photo.flagCount > (photo.flagged ? 1 : 0) &&
             ` · ${photo.flagCount} ${photo.flagCount === 1 ? "pick" : "picks"}`}
+        </button>
+      )}
+
+      {isAdmin && !isVideo && !typing && (
+        <button
+          type="button"
+          onClick={handleUseAsPreview}
+          disabled={preview === "saving"}
+          className="mb-3 w-full rounded-sm border border-rule px-4 py-3 text-base text-chalk-dim disabled:opacity-60"
+        >
+          {preview === "saving"
+            ? "Setting the link preview…"
+            : preview === "saved"
+              ? "This is now the link preview"
+              : "Use as the link preview (admin)"}
         </button>
       )}
 

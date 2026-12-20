@@ -6,6 +6,8 @@ export const site = {
   // Short id used in file names and in the browser's saved-name key. Keep it
   // the same as SITE_SLUG in wrangler.jsonc.
   slug: "germany-trip",
+  // Where the album lives. Link previews need the full address of their image.
+  url: "https://germany.thetyster.dev",
 
   // Browser tab and link previews.
   metaTitle: "Germany · Christmas 2026",
