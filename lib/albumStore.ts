@@ -63,7 +63,9 @@ export async function loadMore(): Promise<void> {
     // sitting there for the rest of the visit.
     albumStore.set((prev) => ({
       ...prev,
-      photos: [...prev.photos, ...res.photos],
+      // A photo uploaded during this visit is already in the list, wherever
+      // its date put it, so the page it belongs to must not add it again.
+      photos: [...prev.photos, ...res.photos.filter((p) => !prev.photos.some((have) => have.id === p.id))],
       nextCursor: res.nextCursor,
       loadError: null,
     }));
@@ -74,8 +76,20 @@ export async function loadMore(): Promise<void> {
   }
 }
 
+// Newest taken first, the same order the server pages in.
+function sortsBefore(a: PhotoDTO, b: PhotoDTO): boolean {
+  return a.takenAt !== b.takenAt ? a.takenAt > b.takenAt : a.id > b.id;
+}
+
+// A new upload goes where its date belongs, not at the top: last week's photo
+// uploaded today sits with last week's.
 export function addPhoto(photo: PhotoDTO): void {
-  albumStore.set((prev) => ({ ...prev, photos: [photo, ...prev.photos] }));
+  albumStore.set((prev) => {
+    const at = prev.photos.findIndex((existing) => sortsBefore(photo, existing));
+    const photos = [...prev.photos];
+    photos.splice(at === -1 ? photos.length : at, 0, photo);
+    return { ...prev, photos };
+  });
 }
 
 export function removePhoto(id: string): void {

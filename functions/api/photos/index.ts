@@ -11,6 +11,8 @@ import {
   type MediaRow,
 } from "../../_lib/media";
 import { signDownloadToken } from "../../_lib/session";
+import { backfillTakenAt } from "../../_lib/takenBackfill";
+import { EXIF_HEAD_BYTES, plausibleTakenAt, readTakenAt } from "../../../shared/takenAt";
 
 const MAX_LIMIT = 60;
 const DEFAULT_LIMIT = 30;
@@ -25,7 +27,7 @@ const MAX_THUMB_BYTES = 1 * 1024 * 1024;
 // original + thumb for multipart framing and the other fields.
 const MAX_BODY_BYTES = MAX_ORIGINAL_BYTES + MAX_THUMB_BYTES + 1024 * 1024;
 
-export const onRequestGet: PagesFunction<Env> = async ({ request, env, data }) => {
+export const onRequestGet: PagesFunction<Env> = async ({ request, env, data, waitUntil }) => {
   const session = getSession(data);
   const url = new URL(request.url);
   const limit = Math.min(MAX_LIMIT, Math.max(1, Number(url.searchParams.get("limit")) || DEFAULT_LIMIT));
@@ -37,21 +39,25 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, data }) =
   let where = "deleted_at IS NULL AND status = 'ready'";
   const params: (string | number)[] = [session.uid];
   if (cursorParam) {
-    const [createdAtStr, id] = cursorParam.split(":");
-    const createdAt = Number(createdAtStr);
-    if (!Number.isFinite(createdAt) || !id) return errorJson("Invalid cursor", 400);
-    where += " AND (created_at < ? OR (created_at = ? AND id < ?))";
-    params.push(createdAt, createdAt, id);
+    const [takenAtStr, id] = cursorParam.split(":");
+    const takenAt = Number(takenAtStr);
+    if (!Number.isFinite(takenAt) || !id) return errorJson("Invalid cursor", 400);
+    where += " AND (taken_at < ? OR (taken_at = ? AND id < ?))";
+    params.push(takenAt, takenAt, id);
+  } else {
+    // Opening the album is also what works through photos stored before it
+    // sorted by capture time. After the response, never in its way.
+    waitUntil(backfillTakenAt(env));
   }
   params.push(limit);
 
   const { results } = await env.DB.prepare(
-    `SELECT id, bytes, width, height, uploader_id, uploader_name, created_at, kind, mime_type, duration_ms,
+    `SELECT id, bytes, width, height, uploader_id, uploader_name, created_at, taken_at, kind, mime_type, duration_ms,
             (SELECT COUNT(*) FROM slideshow_flags f WHERE f.photo_id = photos.id) AS flag_count,
             (SELECT COUNT(*) FROM slideshow_flags f WHERE f.photo_id = photos.id AND f.uploader_id = ?) AS flagged_by_me
        FROM photos
       WHERE ${where}
-      ORDER BY created_at DESC, id DESC
+      ORDER BY taken_at DESC, id DESC
       LIMIT ?`
   )
     .bind(...params)
@@ -60,7 +66,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, data }) =
   const photos = await Promise.all(results.map((row) => toMediaDTO(row, session, env.SESSION_SECRET)));
 
   const last = results[results.length - 1];
-  const nextCursor = results.length === limit && last ? `${last.created_at}:${last.id}` : null;
+  const nextCursor = results.length === limit && last ? `${last.taken_at ?? last.created_at}:${last.id}` : null;
 
   return json({ photos, nextCursor });
 };
@@ -88,6 +94,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
   const widthRaw = form.get("width");
   const heightRaw = form.get("height");
   const uploaderNameRaw = form.get("uploaderName");
+  const takenAtRaw = form.get("takenAt");
+  const takenSourceRaw = form.get("takenSource");
 
   if (!(original instanceof File) || !(thumb instanceof File)) {
     return errorJson("Missing photo data", 400);
@@ -127,12 +135,22 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
 
   const createdAt = Date.now();
   const bytes = original.size + thumb.size;
+
+  // When it was taken. The file itself is the best witness; a photo that had to
+  // be converted in the browser has lost its EXIF by now, so what the browser
+  // read before converting comes next, then the file's own date, then now.
+  const fromFile = await readTakenAt(await original.slice(0, EXIF_HEAD_BYTES).arrayBuffer(), createdAt);
+  const fromBrowser = typeof takenAtRaw === "string" ? plausibleTakenAt(Number(takenAtRaw), createdAt) : null;
+  const takenAt = fromFile ?? fromBrowser ?? createdAt;
+  const takenSource =
+    fromFile !== null ? "exif" : fromBrowser !== null ? (takenSourceRaw === "exif" ? "exif" : "file") : "upload";
   try {
     await env.DB.prepare(
-      `INSERT INTO photos (id, bytes, width, height, uploader_id, uploader_name, created_at, mime_type)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO photos (id, bytes, width, height, uploader_id, uploader_name, created_at, mime_type,
+                           taken_at, taken_source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-      .bind(id, bytes, width, height, session.uid, uploaderName, createdAt, original.type)
+      .bind(id, bytes, width, height, session.uid, uploaderName, createdAt, original.type, takenAt, takenSource)
       .run();
   } catch {
     await deleteMedia(env.PHOTOS, id).catch(() => {});
@@ -150,6 +168,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
       mimeType: original.type,
       uploaderName,
       createdAt,
+      takenAt,
       canDelete: true,
       downloadToken: await signDownloadToken(id, env.SESSION_SECRET),
       flagCount: 0,

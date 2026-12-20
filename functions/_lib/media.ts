@@ -76,6 +76,8 @@ export interface MediaRow {
   uploader_id: string;
   uploader_name: string | null;
   created_at: number;
+  // When it was taken; null only on a row read before the column existed.
+  taken_at?: number | null;
   kind: string;
   mime_type: string | null;
   duration_ms: number | null;
@@ -98,6 +100,8 @@ export interface MediaDTO {
   mimeType: string | null;
   uploaderName: string | null;
   createdAt: number;
+  // When it was taken, as far as anyone knows; the album is ordered by this.
+  takenAt: number;
   canDelete: boolean;
   downloadToken: string;
   // Slideshow picks: how many people put this photo forward, and whether this
@@ -121,6 +125,7 @@ export async function toMediaDTO(
     mimeType: row.mime_type,
     uploaderName: row.uploader_name,
     createdAt: row.created_at,
+    takenAt: row.taken_at ?? row.created_at,
     canDelete: session.role === "admin" || row.uploader_id === session.uid,
     downloadToken: await signDownloadToken(row.id, secret),
     flagCount: row.flag_count ?? 0,

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { processImage } from "@/lib/imageProcessing";
+import { fileDate } from "@/lib/fileDate";
 import { uploadVideo } from "@/lib/videoUpload";
 import { uploadPhoto, ApiError, type PhotoDTO } from "@/lib/api";
 import { getStoredName, setStoredName, useStoredName } from "@/lib/storedName";
@@ -86,13 +87,14 @@ export default function UploadButton({ onUploaded }: { onUploaded: (photo: Photo
         updateItem(index, { status: "done" });
         onUploaded(photo);
       } else {
+        const taken = await fileDate(file, true);
         const image = await withTimeout(
           PHOTO_READ_TIMEOUT_MS,
           "This photo took too long to read.",
           processImage(file)
         );
         updateItem(index, { status: "uploading" });
-        const { photo } = await uploadPhoto(image, getStoredName().trim());
+        const { photo } = await uploadPhoto(image, getStoredName().trim(), taken);
         updateItem(index, { status: "done" });
         onUploaded(photo);
       }

@@ -1,3 +1,4 @@
+import { fileDate } from "./fileDate";
 import {
   ApiError,
   cancelVideoUpload,
@@ -56,6 +57,7 @@ export async function uploadVideo(
     durationMs: poster.durationMs,
     mimeType,
     uploaderName,
+    takenAt: (await fileDate(file, false))?.takenAt,
   });
 
   try {

@@ -8,6 +8,7 @@ import {
   uploadsClosedReason,
   videoKey,
 } from "../../_lib/media";
+import { plausibleTakenAt } from "../../../shared/takenAt";
 
 // Videos cannot go through /api/photos: that endpoint buffers the whole body
 // with formData(), and Cloudflare caps a request body at 100 MB on Free and Pro
@@ -30,6 +31,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
     durationMs?: number | null;
     mimeType?: string;
     uploaderName?: string;
+    takenAt?: number;
   };
   try {
     body = await request.json();
@@ -59,6 +61,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
       ? body.uploaderName.trim().slice(0, 80)
       : null;
 
+  const createdAt = Date.now();
+  const fileDate = plausibleTakenAt(body.takenAt, createdAt);
+
   const id = crypto.randomUUID();
   const upload = await env.PHOTOS.createMultipartUpload(videoKey(id), {
     // Recorded here so serving a video needs no database read on every range
@@ -71,10 +76,22 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
     // `status = 'pending'` keeps the row out of the feed until then.
     await env.DB.prepare(
       `INSERT INTO photos (id, bytes, width, height, uploader_id, uploader_name, created_at,
-                           kind, status, mime_type, duration_ms)
-       VALUES (?, 0, ?, ?, ?, ?, ?, 'video', 'pending', ?, ?)`
+                           kind, status, mime_type, duration_ms, taken_at, taken_source)
+       VALUES (?, 0, ?, ?, ?, ?, ?, 'video', 'pending', ?, ?, ?, ?)`
     )
-      .bind(id, width, height, session.uid, uploaderName, Date.now(), body.mimeType, durationMs)
+      .bind(
+        id,
+        width,
+        height,
+        session.uid,
+        uploaderName,
+        createdAt,
+        body.mimeType,
+        durationMs,
+        // A video's only clue is the date on the file the browser was handed.
+        fileDate ?? createdAt,
+        fileDate !== null ? "file" : "upload"
+      )
       .run();
   } catch {
     await upload.abort().catch(() => {});

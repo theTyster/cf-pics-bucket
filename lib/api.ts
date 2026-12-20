@@ -15,6 +15,8 @@ export interface PhotoDTO {
   mimeType: string | null;
   uploaderName: string | null;
   createdAt: number;
+  // When it was taken; the album is ordered by this, newest first.
+  takenAt: number;
   canDelete: boolean;
   downloadToken: string;
   // Slideshow picks: how many people put this forward, and whether I did.
@@ -86,7 +88,8 @@ export function listPhotos(cursor?: string | null) {
 
 export function uploadPhoto(
   image: { original: Blob; thumb: Blob; width: number; height: number },
-  uploaderName: string
+  uploaderName: string,
+  taken: { takenAt: number; takenSource: "exif" | "file" } | null
 ) {
   return withRetry(3, () => {
     const form = new FormData();
@@ -97,6 +100,10 @@ export function uploadPhoto(
     form.append("width", String(image.width));
     form.append("height", String(image.height));
     if (uploaderName) form.append("uploaderName", uploaderName);
+    if (taken) {
+      form.append("takenAt", String(taken.takenAt));
+      form.append("takenSource", taken.takenSource);
+    }
     return xhrSend<{ photo: PhotoDTO }>({ method: "POST", url: "/api/photos", body: form });
   });
 }
@@ -150,6 +157,7 @@ export function createVideoUpload(input: {
   durationMs: number | null;
   mimeType: string;
   uploaderName: string;
+  takenAt?: number;
 }) {
   return call<{ id: string; uploadId: string; partSize: number }>("/api/videos", {
     method: "POST",
