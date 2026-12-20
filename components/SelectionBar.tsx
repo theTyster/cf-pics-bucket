@@ -194,18 +194,20 @@ export default function SelectionBar({
         </p>
       )}
 
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
+      {/* The count gets a line of its own: beside two or three buttons on a
+          narrow phone it was squeezed down to "2…". */}
+      <p aria-live="polite" className="truncate px-4 pt-2 text-center text-sm text-chalk-dim">
+        {status}
+      </p>
+
+      <div className="flex items-center gap-3 px-4 pb-3 pt-2">
         <button
           type="button"
           onClick={handleCancel}
-          className="text-base text-chalk-dim underline underline-offset-4"
+          className="mr-auto text-base text-chalk-dim underline underline-offset-4"
         >
           Cancel
         </button>
-
-        <p aria-live="polite" className="flex-1 truncate text-center text-base text-chalk-dim">
-          {status}
-        </p>
 
         {isAdmin && shownPhase !== "ready" && (
           <button

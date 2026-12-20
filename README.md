@@ -112,3 +112,14 @@ The admin can also open a photo and tap "Use as the link preview". A small copy
 of that photo is then served at `/preview.jpg` **without the password**, so chat
 apps can show it when the link is shared. Nothing else in the album is public.
 Set `url` in `site.config.ts` to the album's address so the preview resolves.
+
+## End-to-end tests
+
+`npm run build && npm run e2e` runs the album in real browsers with Playwright,
+on a spread of screens (a 320 px phone, three iPhones, two Android phones, an
+iPad, a phone on its side, a desktop). The tests run against `wrangler pages
+dev` with a local database and bucket, so nothing touches the live album, and
+the passwords in `e2e:serve` exist only for that local server. Besides the
+flows themselves (sign in, pick a name, add, comment, edit, slideshow pick,
+zoom, select and remove) each test checks that nothing is cut off or wider
+than the screen. First time: `npx playwright install chromium webkit`.
