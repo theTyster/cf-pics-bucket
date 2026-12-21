@@ -19,6 +19,19 @@
 
   --font-display: var(--font-fraunces), Georgia, serif;
   --font-sans: var(--font-karla), system-ui, sans-serif;
+
+  /* Appears only if it is still needed after a moment: a spinner that flashes
+     up for a photo that loads at once is noise. */
+  --animate-late-in: late-in 0.7s ease-out both;
+  @keyframes late-in {
+    0%,
+    55% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
 }
 
 html {

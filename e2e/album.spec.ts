@@ -121,10 +121,19 @@ test("a heavy photo opens from its display copy, and the original waits for a zo
   await expect(closeUpPicture(page)).toHaveAttribute("src", /\/file\?v=view$/);
   expect(itsOriginal(), "nothing has asked for the original yet").toEqual([]);
 
-  // ...and zooming in is what brings the original.
+  // ...and zooming in is what brings the original. It is held back a moment
+  // here, the way a phone connection would, to see the mark that says a
+  // sharper picture is on its way.
+  await page.route(/\/file\?v=full$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  const loading = page.getByRole("status", { name: "Loading photo" });
   await page.getByRole("button", { name: "Zoom in" }).click();
+  await expectFullyOnScreen(page, loading);
   await expect(closeUpPicture(page)).toHaveAttribute("src", /\/file\?v=full$/, { timeout: 30_000 });
   await expect(closeUpPicture(page)).toHaveJSProperty("naturalWidth", HEAVY_PHOTO.width);
+  await expect(loading).toHaveCount(0);
 
   await done.click();
   await expect(done).toBeHidden();

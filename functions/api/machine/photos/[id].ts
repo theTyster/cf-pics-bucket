@@ -3,19 +3,23 @@ import { errorJson } from "../../../_lib/json";
 import { fullKey, isAllowedImageType, origKey, routeParam } from "../../../_lib/media";
 import { hasValidTicket } from "../../../_lib/slideshow";
 
-// The rebuild job's way to fetch a photo. It works only with a 'read' ticket,
-// and only for photos somebody has put forward for the slideshow.
+// A job's way to fetch a photo's original. It works only with a 'read' ticket,
+// and only for the photos a job has business with: the ones somebody has put
+// forward for the slideshow, and the ones still without a display copy, which
+// the copy-making job has to open to make one.
 export const onRequestGet: PagesFunction<Env, "id"> = async ({ params, request, env }) => {
   if (!(await hasValidTicket(request, env, "read"))) return errorJson("Not allowed", 403);
   const id = routeParam(params.id);
 
-  const flagged = await env.DB.prepare(
-    `SELECT 1 AS ok FROM slideshow_flags f JOIN photos p ON p.id = f.photo_id
-      WHERE f.photo_id = ? AND p.deleted_at IS NULL AND p.kind = 'photo' LIMIT 1`
+  const wanted = await env.DB.prepare(
+    `SELECT 1 AS ok FROM photos p
+      WHERE p.id = ? AND p.deleted_at IS NULL AND p.kind = 'photo'
+        AND (p.view_bytes IS NULL OR EXISTS (SELECT 1 FROM slideshow_flags f WHERE f.photo_id = p.id))
+      LIMIT 1`
   )
     .bind(id)
     .first();
-  if (!flagged) return errorJson("Photo not found", 404);
+  if (!wanted) return errorJson("Photo not found", 404);
 
   const object = (await env.PHOTOS.get(origKey(id))) ?? (await env.PHOTOS.get(fullKey(id)));
   if (!object) return errorJson("Photo not found", 404);

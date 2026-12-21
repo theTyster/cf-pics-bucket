@@ -82,7 +82,7 @@ House rules, enforced by ESLint (`eslint.config.mjs`):
   `publish`, `expires_at` in unix milliseconds, at most one hour ahead), then
   sends that token in the `x-slideshow-ticket` header:
   - `GET /api/machine/photos/<photo id>` with a `read` ticket returns the
-    original of a picked photo.
+    original of a picked photo (or of one that has no display copy yet).
   - `PUT /api/slideshow/file` with a `publish` ticket and the .pptx as the body
     replaces the deck. This also takes the old deck's slide pictures down.
   - `PUT /api/slideshow/slides/<n>` with the same `publish` ticket and a JPEG
@@ -141,6 +141,13 @@ before display copies existed gets one the first time anyone opens it: that
 browser has just loaded the original, so it makes the copy and sends it back
 (`PUT /api/photos/<id>/view`). The column `photos.view_bytes` says whether a
 photo has one.
+
+A job can also make them all in one go, with the same tickets the slideshow
+rebuild uses (see below): `GET /api/machine/photos` with a `read` ticket lists
+the photos still without a copy, `GET /api/machine/photos/<id>` returns the
+original of any of them, and `PUT /api/photos/<id>/view` with a `publish`
+ticket stores the copy (a JPEG, 1600 px on the long side, rotated the way the
+photo is shown).
 
 This needs migration 0006. It only adds a column, so apply it before
 deploying; the site that is already live does not mind the extra column:

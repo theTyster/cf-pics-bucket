@@ -1,6 +1,7 @@
 import type { Env } from "../../../_lib/env";
 import { json, errorJson } from "../../../_lib/json";
 import { MAX_VIEW_BYTES, isJpeg, routeParam, viewKey } from "../../../_lib/media";
+import { hasValidTicket } from "../../../_lib/slideshow";
 
 // Store a display copy for a photo that has none.
 //
@@ -16,9 +17,13 @@ import { MAX_VIEW_BYTES, isJpeg, routeParam, viewKey } from "../../../_lib/media
 // display-copy size, and the original (what zooming and downloading fetch) is
 // never touched.
 //
+// The other caller is a job that works through every photo still without a
+// copy in one go, holding a 'publish' ticket in place of a session.
+//
 // Deliberately not behind UPLOAD_DEADLINE. That date bounds what the album can
 // grow to; this adds at most one small file per photo already in it.
-export const onRequestPut: PagesFunction<Env, "id"> = async ({ params, request, env }) => {
+export const onRequestPut: PagesFunction<Env, "id"> = async ({ params, request, env, data }) => {
+  if (!data.session && !(await hasValidTicket(request, env, "publish"))) return errorJson("Not allowed", 403);
   const id = routeParam(params.id);
 
   const declaredBytes = Number(request.headers.get("content-length"));

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Lightbox, { ImageSlide, type RenderSlideProps, type Slide, type SlideImage } from "yet-another-react-lightbox";
 import Inline from "yet-another-react-lightbox/plugins/inline";
 import Video from "yet-another-react-lightbox/plugins/video";
@@ -49,8 +50,8 @@ function toSlides(photos: PhotoDTO[]): Slide[] {
   );
 }
 
-// One photo in the viewer, drawn from up to three pictures of it, each
-// replacing the one before as it arrives:
+// One photo in the viewer, drawn from up to three pictures of it, each taking
+// over from the one before as it arrives:
 //
 //   1. the thumbnail, which the grid has already loaded, so there is something
 //      to look at the moment the photo opens;
@@ -58,6 +59,11 @@ function toSlides(photos: PhotoDTO[]): Slide[] {
 //   3. the original, several megabytes, and only in the close-up (`sharpen`)
 //      once the display copy has run out of pixels: zoomed in, or on a screen
 //      big and dense enough to show the difference.
+//
+// Each picture is an image of its own, laid over the last one. The one
+// underneath stays until the one on top has fully arrived; an image is never
+// pointed at a new address, because a phone's browser blanks it while the new
+// one decodes. While a sharper picture is on its way a small mark says so.
 //
 // The picture never steps back down: zooming out again keeps the original.
 function PhotoSlide({
@@ -68,6 +74,7 @@ function PhotoSlide({
   zoom = 1,
   sharpen,
   onClick,
+  markHost,
 }: {
   photo: PhotoDTO;
   slide: SlideImage;
@@ -76,23 +83,31 @@ function PhotoSlide({
   zoom?: number;
   sharpen: boolean;
   onClick?: () => void;
+  /** Where the loading mark goes when this slide itself is being zoomed. */
+  markHost?: HTMLElement | null;
 }) {
-  const thumb = photoUrl(photo.id, "thumb");
-  const stage = stageUrl(photo);
-  const original = photoUrl(photo.id, "full");
-  const [shown, setShown] = useState(thumb);
-  // The original would not load although the display copy had; stay on that.
-  const [originalFailed, setOriginalFailed] = useState(false);
+  // Sharpest last. A photo with no display copy is shown as its original.
+  const pictures = photo.hasView
+    ? [photoUrl(photo.id, "thumb"), photoUrl(photo.id, "view"), photoUrl(photo.id, "full")]
+    : [photoUrl(photo.id, "thumb"), photoUrl(photo.id, "full")];
+  const STAGE = 1;
+  const original = pictures.length - 1;
+  // The sharpest picture that has arrived, by its place in `pictures`; -1
+  // until any has.
+  const [best, setBest] = useState(-1);
+  // A picture that would not load, so it is not asked for again.
+  const [failed, setFailed] = useState<number | null>(null);
 
   // One step at a time: the original is not asked for until the display copy
-  // is on screen, so a quick zoom never trades a copy that is nearly here for
-  // a long wait on the thumbnail.
+  // is on screen.
   const wanted =
-    sharpen && offset === 0 && shown !== thumb && !originalFailed && runsOutOfPixels(photo, rect, zoom)
+    sharpen && offset === 0 && best >= STAGE && failed !== original && runsOutOfPixels(photo, rect, zoom)
       ? original
-      : stage;
-  const rank = (src: string) => (src === original ? 2 : src === stage ? 1 : 0);
-  const loading = rank(wanted) > rank(shown) ? wanted : null;
+      : STAGE;
+  const arriving = wanted > best && failed !== wanted ? wanted : null;
+  // What is on screen, bottom first. Before anything has arrived that is the
+  // thumbnail, still loading, alongside the picture that is wanted.
+  const layers = [Math.max(best, 0), ...(arriving === null ? [] : [arriving])];
 
   // Every picture of the photo fills the same box, the one the original would
   // take, so a sharper one arriving changes nothing but the sharpness.
@@ -101,38 +116,75 @@ function PhotoSlide({
       ? { width: "100%", height: "auto" }
       : { width: "auto", height: "100%" };
 
+  const mark =
+    arriving !== null ? (
+      <LoadingMark />
+    ) : failed === STAGE && best < STAGE ? (
+      <p role="alert" className="rounded-sm bg-ink/80 px-4 py-2 text-base text-chalk">
+        This photo didn&apos;t load.
+      </p>
+    ) : null;
+
   return (
-    <>
-      <ImageSlide
-        key="shown"
-        slide={{ ...slide, src: shown }}
-        offset={offset}
-        rect={rect}
-        style={fit}
-        onClick={onClick}
-      />
-      {loading && (
+    <div className="relative h-full w-full">
+      {layers.map((index) => (
         <ImageSlide
-          key={loading}
-          slide={{ ...slide, src: loading }}
+          key={pictures[index]}
+          slide={{ ...slide, src: pictures[index] }}
           rect={rect}
-          style={{ ...fit, position: "absolute", visibility: "hidden" }}
-          render={{ iconLoading: () => null, iconError: () => null }}
+          style={{
+            ...fit,
+            position: "absolute",
+            inset: 0,
+            margin: "auto",
+            // Until it has arrived a picture is see-through, and taps belong
+            // to the one under it.
+            ...(index > best ? { pointerEvents: "none" } : {}),
+          }}
+          // The library's own spinner and error sign give way to `mark`.
+          render={NO_ICONS}
+          onClick={onClick}
           onLoad={() => {
-            setShown(loading);
+            setBest((have) => Math.max(have, index));
             // An original shown for want of a display copy: this browser now
             // has what it takes to make one for everybody else.
-            if (loading === original) offerDisplayCopy(photo);
+            if (index === original) offerDisplayCopy(photo);
           }}
           onError={() => {
-            // With only the thumbnail to fall back on, say that the photo did
-            // not load. With the display copy on screen, keep it.
-            if (shown === thumb) setShown(loading);
-            else setOriginalFailed(true);
+            // A missing thumbnail costs nothing; the picture proper is coming.
+            if (index > 0) setFailed(index);
           }}
         />
-      )}
-    </>
+      ))}
+      {mark &&
+        // The photo being zoomed is scaled and dragged about, and anything
+        // inside it would be too, so its mark is drawn outside it.
+        (markHost && offset === 0 ? (
+          createPortal(mark, markHost)
+        ) : (
+          <div className={`absolute ${MARK_PLACE}`}>{mark}</div>
+        ))}
+    </div>
+  );
+}
+
+const NO_ICONS = { iconLoading: () => null, iconError: () => null };
+
+// The middle of whatever it is in, and never in the way of a tap.
+const MARK_PLACE = "pointer-events-none inset-0 flex items-center justify-center";
+
+// "A sharper picture is coming." A ring on a dark disc, so it reads over any
+// photo; it holds back a moment so a picture that arrives at once shows no
+// mark at all.
+function LoadingMark() {
+  return (
+    <span
+      role="status"
+      aria-label="Loading photo"
+      className="flex h-12 w-12 animate-late-in items-center justify-center rounded-full bg-ink/70"
+    >
+      <span className="h-6 w-6 animate-spin rounded-full border-2 border-chalk/30 border-t-chalk" />
+    </span>
   );
 }
 
@@ -153,7 +205,11 @@ function runsOutOfPixels(photo: PhotoDTO, rect: RenderSlideProps["rect"], zoom: 
 
 // Draws the album's photos with `PhotoSlide`; anything else (a video, a slide
 // of the slideshow) is left to the library.
-function photoSlideRenderer(sharpen: boolean, onTap?: (photo: PhotoDTO) => void) {
+function photoSlideRenderer(
+  sharpen: boolean,
+  options: { onTap?: (photo: PhotoDTO) => void; markHost?: HTMLElement | null } = {}
+) {
+  const { onTap, markHost } = options;
   return function renderPhotoSlide({ slide, rect, offset, zoom }: RenderSlideProps): ReactNode {
     const photo = slide.photo;
     if (!photo || photo.kind !== "photo" || !(photo.width > 0 && photo.height > 0)) return undefined;
@@ -165,6 +221,7 @@ function photoSlideRenderer(sharpen: boolean, onTap?: (photo: PhotoDTO) => void)
         offset={offset}
         zoom={zoom}
         sharpen={sharpen}
+        markHost={markHost}
         onClick={onTap && offset === 0 ? () => onTap(photo) : undefined}
       />
     );
@@ -199,7 +256,7 @@ export function PhotoCarousel({ photos, index, onView, onTap }: Props & { onTap:
       index={index}
       // The stage never fetches an original: the display copy has more pixels
       // than the stage does. A tap opens the close-up, where zooming lives.
-      render={{ slide: photoSlideRenderer(false, (photo) => onTap(photos.indexOf(photo))) }}
+      render={{ slide: photoSlideRenderer(false, { onTap: (photo) => onTap(photos.indexOf(photo)) }) }}
       on={{
         view: ({ index: viewed }) => onView(viewed),
         click: ({ index: tapped }) => onTap(tapped),
@@ -216,6 +273,9 @@ export function PhotoCarousel({ photos, index, onView, onTap }: Props & { onTap:
 }
 
 export function PhotoCloseUp({ photos, index, onView, onClose }: Props & { onClose: () => void }) {
+  // The loading mark of the photo in front is drawn here, over the middle of
+  // the screen, where zooming and dragging the photo cannot carry it off.
+  const [markHost, setMarkHost] = useState<HTMLElement | null>(null);
   return (
     <Lightbox
       open
@@ -223,7 +283,7 @@ export function PhotoCloseUp({ photos, index, onView, onClose }: Props & { onClo
       plugins={[Zoom, Video]}
       slides={toSlides(photos)}
       index={index}
-      render={{ slide: photoSlideRenderer(true) }}
+      render={{ slide: photoSlideRenderer(true, { markHost }) }}
       on={{ view: ({ index: viewed }) => onView(viewed) }}
       carousel={{ finite: true, preload: 1 }}
       controller={{ closeOnPullDown: true, closeOnBackdropClick: false }}
@@ -233,6 +293,7 @@ export function PhotoCloseUp({ photos, index, onView, onClose }: Props & { onClo
       // camera and sensors are, and a button there ends up behind them.
       toolbar={{
         buttons: [
+          <div key="mark" ref={setMarkHost} className={`fixed ${MARK_PLACE}`} />,
           "zoom",
           <button
             key="done"
