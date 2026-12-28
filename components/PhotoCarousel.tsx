@@ -329,11 +329,17 @@ export function SlidePreview({
   title: string;
   onClose: () => void;
 }) {
+  // The viewer goes to whatever slide it is told whenever the album behind it
+  // redraws (a photo arriving, more of the grid loading). So it is told the
+  // slide the person is on, not the first one.
+  const [index, setIndex] = useState(0);
   return (
     <Lightbox
       open
       close={onClose}
       plugins={[Zoom]}
+      index={Math.min(index, slides.length - 1)}
+      on={{ view: ({ index: viewed }) => setIndex(viewed) }}
       slides={slides.map((slide) => ({
         src: slide.src,
         alt: `${title}, slide ${slide.number} of ${slides.length}`,
