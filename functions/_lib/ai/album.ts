@@ -1,6 +1,6 @@
 import { site } from "../../../site.config";
 import type { Env } from "../env";
-import { thumbKey, viewKey } from "../media";
+import { thumbKey } from "../media";
 
 // Reading the album for an AI app: its own queries, because an app asks other
 // questions than the album page does ("what did Aunt May add on the 23rd?").
@@ -203,31 +203,18 @@ function pictureType(bytes: Uint8Array): string | null {
   return null;
 }
 
-// Only the copies the album makes: the 400 px thumbnail, or the 1600 px one it
-// shows full screen. Never the original, which a phone writes the exact place
-// it was taken into; the copies are redrawn and carry none of that.
+// Only the 400 px copy the album makes for its grid: enough to tell what is
+// going on, and small enough that an AI app accepts it. The 1600 px copy the
+// viewer shows is about 570 KB on average here, several times what Claude
+// takes in one answer. Never the original, which a phone writes the exact
+// place it was taken into; the copy is redrawn and carries none of that.
 export async function loadPicture(
   env: Env,
   id: string,
-  size: "small" | "large",
   maxBytes: number
-): Promise<{ bytes: Uint8Array; mimeType: string; size: "small" | "large" } | null> {
-  if (size === "large") {
-    const head = await env.PHOTOS.head(viewKey(id));
-    if (head && head.size <= maxBytes) {
-      const picture = await read(env, viewKey(id));
-      if (picture) return { ...picture, size: "large" };
-    }
-  }
-  const head = await env.PHOTOS.head(thumbKey(id));
-  if (!head || head.size > maxBytes) return null;
-  const picture = await read(env, thumbKey(id));
-  return picture && { ...picture, size: "small" };
-}
-
-async function read(env: Env, key: string): Promise<{ bytes: Uint8Array; mimeType: string } | null> {
-  const object = await env.PHOTOS.get(key);
-  if (!object) return null;
+): Promise<{ bytes: Uint8Array; mimeType: string } | null> {
+  const object = await env.PHOTOS.get(thumbKey(id));
+  if (!object || object.size > maxBytes) return null;
   const bytes = new Uint8Array(await object.arrayBuffer());
   const mimeType = pictureType(bytes);
   return mimeType ? { bytes, mimeType } : null;

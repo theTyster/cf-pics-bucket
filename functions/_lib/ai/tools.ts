@@ -102,14 +102,13 @@ export function buildAlbumTools({ env, origin, connection, canAdd }: AlbumTools)
     {
       title: "See photos",
       description:
-        "Shows the pictures themselves, up to 4 at a time, by the ids from find_photos. A video shows as one still. 'large' is sharper and best asked for one at a time; when it is too big to send, the small one comes instead.",
+        "Shows the pictures themselves, up to 3 at a time, by the ids from find_photos. They are small copies, 400 pixels on the long side: good for what is going on, not for reading a distant sign. A video shows as one still.",
       inputSchema: z.object({
-        ids: z.array(photoId).min(1).max(4),
-        size: z.enum(["small", "large"]).default("small"),
+        ids: z.array(photoId).min(1).max(3),
       }),
       annotations: LOOKS,
     },
-    async ({ ids, size }) => {
+    async ({ ids }) => {
       const photos = await photosById(env, [...new Set(ids)]);
       if (photos.length === 0) return failed("None of those are in the album. Get ids from find_photos.");
       const content: CallToolResult["content"] = [];
@@ -117,15 +116,14 @@ export function buildAlbumTools({ env, origin, connection, canAdd }: AlbumTools)
       for (const photo of photos) {
         const about = JSON.stringify(photo);
         room -= about.length;
-        const picture = await loadPicture(env, photo.id, size, Math.floor(room / 4) * 3);
+        const picture = await loadPicture(env, photo.id, Math.floor(room / 4) * 3);
         if (!picture) {
-          content.push({ type: "text", text: `${about}\n(No picture sent: ask for this one on its own.)` });
+          content.push({ type: "text", text: `${about}\n(No room for this picture: ask for it on its own.)` });
           continue;
         }
         const encoded = encodeBase64(picture.bytes.buffer as ArrayBuffer);
         room -= encoded.length;
-        const note = size === "large" && picture.size === "small" ? "\n(The large one is too big to send.)" : "";
-        content.push({ type: "text", text: `${about}${note}` });
+        content.push({ type: "text", text: about });
         content.push({ type: "image", data: encoded, mimeType: picture.mimeType });
       }
       return { content };

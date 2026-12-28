@@ -163,8 +163,9 @@ How someone gets in, and out:
 
 What an app can do is the list of tools in `functions/_lib/ai/tools.ts`:
 `album_summary`, `find_photos`, `see_photos`, `add_comment`, `add_photo`. None
-of them changes or removes anything. Pictures are the copies the album makes,
-never the originals, which hold the exact place they were taken. Additions go
+of them changes or removes anything. Pictures are the 400 px copies the album
+makes for its grid, never the originals, which hold the exact place they were
+taken. (The 1600 px copies are too big for one answer to Claude.) Additions go
 through the album's own routes, are capped per person per day, and are recorded
 in `ai_additions` so they can be found again.
 
