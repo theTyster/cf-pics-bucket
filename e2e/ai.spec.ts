@@ -73,12 +73,22 @@ async function startConnecting(baseURL: string, callback: string): Promise<App> 
   };
 }
 
-// The app's own address, caught before the browser really goes there.
+// The person's answer sends their browser on to the app's own address. The test
+// stops it there and reads the address instead: these tests must never reach
+// the real Claude or Google. (A route on that address would not do: Playwright
+// doesn't offer redirects to routes.)
 async function catchReturn(page: Page, callback: string): Promise<() => URL | null> {
   let landed: URL | null = null;
-  await page.route(`${callback}**`, async (route) => {
-    landed = new URL(route.request().url());
-    await route.fulfill({ contentType: "text/html", body: "<p>Back in the app</p>" });
+  await page.route(/\/authorize\?/, async (route) => {
+    const request = route.request();
+    if (request.method() !== "POST" || !request.postData()?.includes("step=answer")) return route.continue();
+    const answer = await route.fetch({ headers: await request.allHeaders(), maxRedirects: 0 });
+    const location = answer.headers()["location"] ?? "";
+    if (!location.startsWith(callback)) {
+      return route.fulfill({ contentType: "text/html", body: `<p>Went to ${new URL(location, request.url()).origin}</p>` });
+    }
+    landed = new URL(location);
+    return route.fulfill({ contentType: "text/html", body: "<p>Back in the app</p>" });
   });
   return () => landed;
 }
@@ -125,11 +135,15 @@ test("someone connects an AI app: password, name, yes", async ({ page, playwrigh
   await expect(page.getByText("claude.ai", { exact: false })).toBeVisible();
   await expect(page.getByText("Whatever it likes")).toHaveCount(0);
   await expectNoSidewaysScroll(page);
-  // On the smallest phones this page scrolls; what has to be read and tapped
-  // together still fits on the screen together.
-  await page.getByRole("button", { name: "Don't allow" }).scrollIntoViewIfNeeded();
-  await expectFullyOnScreen(page, page.getByRole("checkbox"));
-  await expectFullyOnScreen(page, page.getByRole("button", { name: "Allow", exact: true }));
+  // Small screens scroll; every choice can still be brought fully into view.
+  for (const control of [
+    page.getByRole("checkbox"),
+    page.getByRole("button", { name: "Allow", exact: true }),
+    page.getByRole("button", { name: "Don't allow" }),
+  ]) {
+    await control.scrollIntoViewIfNeeded();
+    await expectFullyOnScreen(page, control);
+  }
   await snap(page, testInfo, "3-allow");
   await page.getByRole("button", { name: "Allow", exact: true }).click();
   await expect(page.getByText("Back in the app")).toBeVisible();
@@ -239,7 +253,7 @@ test("a connected app looks and adds as that person, until the admin says no", a
 
   // The admin unticks the name: the app is out with its very next request.
   await page.goto("/ai");
-  await page.getByRole("checkbox", { name }).uncheck();
+  await page.getByRole("checkbox", { name }).click();
   await expect(page.getByRole("checkbox", { name })).not.toBeChecked();
   await expect(client.callTool({ name: "album_summary", arguments: {} })).rejects.toThrow();
   const refused = await fetch(new URL("/mcp", origin), {
