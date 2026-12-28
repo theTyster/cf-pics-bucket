@@ -225,6 +225,49 @@ test("the slideshow shows its title slide and can be looked through on the album
   await expect(page.getByRole("button", { name: "Add slide pictures" })).toBeVisible();
 });
 
+test("every slide of a longer slideshow can be tapped through, even while the album changes", async ({
+  page,
+}, testInfo) => {
+  const name = uniqueName(testInfo, "Eli");
+  await signIn(page, { admin: true, name });
+  const total = 12;
+  await addSlideshow(page, total);
+
+  const open = page.getByRole("button", { name: `Look through the slideshow, ${total} slides` });
+  await expect(open).toBeVisible({ timeout: 60_000 });
+  await open.click();
+
+  const current = page.locator(".yarl__slide_current img");
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  const shows = async (n: number) => {
+    await expect(current).toHaveAttribute("alt", new RegExp(`slide ${n} of ${total}$`));
+    await expect(current).toHaveJSProperty("complete", true);
+    expect(await current.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  };
+
+  await shows(1);
+  for (let n = 2; n <= 6; n++) {
+    await next.click();
+    await shows(n);
+  }
+
+  // A photo arriving redraws the album underneath. The viewer stays put: it
+  // used to jump back to the first slide here.
+  await addPhoto(page);
+  await expect(page.getByRole("button", { name: `Photo from ${name}` })).toBeAttached({ timeout: 30_000 });
+  await shows(6);
+
+  for (let n = 7; n <= total; n++) {
+    await next.click();
+    await shows(n);
+  }
+
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  await expectFullyOnScreen(page, done);
+  await done.click();
+  await expect(done).toBeHidden();
+});
+
 test("a guest gets no admin controls", async ({ page }, testInfo) => {
   // A name on the list, so the guest is asked who they are.
   await signIn(page, { admin: true, name: uniqueName(testInfo, "Cy") });
