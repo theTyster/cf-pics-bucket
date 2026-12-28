@@ -271,18 +271,13 @@ test("every slide of a longer slideshow can be tapped through, even while the al
   await expect(done).toBeHidden();
 
   // Leave the album as it was found: a deck with no slide pictures (the strip's
-  // picture would push the next test's tiles down the page), and no photo.
+  // picture would push the next test's tiles down the page).
   await page.locator('input[type="file"][accept=".pptx"]').setInputFiles({
     name: "next-deck.pptx",
     mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     buffer: Buffer.concat([Buffer.from("PK\u0003\u0004", "latin1"), Buffer.alloc(32)]),
   });
   await expect(open).toHaveCount(0, { timeout: 30_000 });
-  const tile = page.getByRole("button", { name: `Photo from ${name}` });
-  await page.getByRole("button", { name: "Select", exact: true }).click();
-  await tile.click();
-  await page.getByRole("button", { name: "Remove 1" }).click();
-  await expect(tile).toHaveCount(0);
 });
 
 test("a guest gets no admin controls", async ({ page }, testInfo) => {
