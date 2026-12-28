@@ -79,13 +79,33 @@ async function startConnecting(baseURL: string, callback: string): Promise<App> 
 // doesn't offer redirects to routes.)
 async function catchReturn(page: Page, callback: string): Promise<() => URL | null> {
   let landed: URL | null = null;
+
+  // The question is tied to the browser it was shown in by a cookie marked
+  // Secure. Safari's engine keeps such a cookie only over https, which the live
+  // album has and this local server doesn't, so the test hands it back itself.
+  const tied: Promise<string[]>[] = [];
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname !== "/authorize") return;
+    tied.push(
+      response
+        .headerValues("set-cookie")
+        .then((all) => all.map((cookie) => cookie.split(";")[0]).filter((cookie) => cookie.startsWith("__Host-")))
+        .catch(() => [])
+    );
+  });
+
   await page.route(/\/authorize\?/, async (route) => {
     const request = route.request();
     if (request.method() !== "POST" || !request.postData()?.includes("step=answer")) return route.continue();
-    const answer = await route.fetch({ headers: await request.allHeaders(), maxRedirects: 0 });
+    const kept = (await page.context().cookies(request.url())).map(({ name, value }) => `${name}=${value}`);
+    const cookies = new Set([...kept, ...(await Promise.all(tied)).flat()]);
+    const answer = await route.fetch({
+      headers: { ...(await request.allHeaders()), cookie: [...cookies].join("; ") },
+      maxRedirects: 0,
+    });
     const location = answer.headers()["location"] ?? "";
     if (!location.startsWith(callback)) {
-      return route.fulfill({ contentType: "text/html", body: `<p>Went to ${new URL(location, request.url()).origin}</p>` });
+      return route.fulfill({ contentType: "text/html", body: `<p>Answered ${answer.status()}, to "${location}"</p>` });
     }
     landed = new URL(location);
     return route.fulfill({ contentType: "text/html", body: "<p>Back in the app</p>" });
