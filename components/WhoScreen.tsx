@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ApiError, removePreview } from "@/lib/api";
 import { addPerson, choosePerson, removePerson, useSession } from "@/lib/sessionStore";
@@ -100,6 +101,12 @@ export default function WhoScreen({ onDone, onCancel }: { onDone: () => void; on
             </button>
           </li>
         </ul>
+
+        {session.ai && session.named && (
+          <Link href="/ai" className="self-start text-base text-foil underline underline-offset-4">
+            Use this album with Claude or Gemini
+          </Link>
+        )}
 
         {session.role === "admin" && (
           <form onSubmit={handleAdd} className="mt-2 flex flex-col gap-2 border-t border-rule pt-4">

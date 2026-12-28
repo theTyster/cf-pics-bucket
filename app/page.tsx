@@ -213,14 +213,6 @@ export default function Page() {
 
       {site.slideshow.enabled && <SlideshowPanel />}
 
-      {session.ai && (
-        <p className="border-b border-rule px-4 py-3">
-          <Link href="/ai" className="text-base text-foil underline underline-offset-4">
-            Use this album with Claude or Gemini
-          </Link>
-        </p>
-      )}
-
       <PhotoGrid
         photos={photos}
         onSelect={openPhoto}
@@ -241,6 +233,14 @@ export default function Page() {
             {loadingMore ? "Loading…" : "Load more photos"}
           </button>
         </div>
+      )}
+
+      {session.ai && !selectionMode && (
+        <p className="px-4 pb-10 text-center">
+          <Link href="/ai" className="text-base text-foil underline underline-offset-4">
+            Use this album with Claude or Gemini
+          </Link>
+        </p>
       )}
 
       {selectionMode && (

@@ -125,7 +125,11 @@ test("someone connects an AI app: password, name, yes", async ({ page, playwrigh
   await expect(page.getByText("claude.ai", { exact: false })).toBeVisible();
   await expect(page.getByText("Whatever it likes")).toHaveCount(0);
   await expectNoSidewaysScroll(page);
+  // On the smallest phones this page scrolls; what has to be read and tapped
+  // together still fits on the screen together.
+  await page.getByRole("button", { name: "Don't allow" }).scrollIntoViewIfNeeded();
   await expectFullyOnScreen(page, page.getByRole("checkbox"));
+  await expectFullyOnScreen(page, page.getByRole("button", { name: "Allow", exact: true }));
   await snap(page, testInfo, "3-allow");
   await page.getByRole("button", { name: "Allow", exact: true }).click();
   await expect(page.getByText("Back in the app")).toBeVisible();

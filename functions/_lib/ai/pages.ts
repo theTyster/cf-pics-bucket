@@ -27,7 +27,6 @@ const STYLE = `
   button.go { background: #d9a441; border-color: #d9a441; color: #101a15; font-weight: 600; text-align: center; }
   button.no { text-align: center; }
   button.link { width: auto; padding: 0; border: 0; background: none; color: #d9a441; text-decoration: underline; }
-  ul { margin: 0 0 1rem; padding-left: 1.1rem; }
   :focus-visible { outline: 2px solid #d9a441; outline-offset: 2px; }
 `;
 
@@ -94,12 +93,10 @@ export function consentPage(input: {
   handle: string;
 }): Html {
   return html`<h1>Let ${input.appName} use the album?</h1>
-    <p>You are <strong>${input.person.name}</strong>. ${input.appName} would be able to:</p>
-    <ul>
-      <li>see the photos, who added them and the comments</li>
-      ${input.mayAdd ? html`<li>add photos and comments under your name, if you leave the box ticked</li>` : ""}
-    </ul>
-    <p>It can't change or remove anything. What it sees goes to the company that runs it.</p>
+    <p>
+      It will see the photos, names and comments as <strong>${input.person.name}</strong>, and so will the company
+      that runs it. It can't change or remove anything.
+    </p>
     ${input.onThisComputer
       ? html`<p class="alarm">
           This sends access to a program on this computer. Only go on if you just started this yourself.
@@ -112,7 +109,7 @@ export function consentPage(input: {
       ${input.mayAdd
         ? html`<label class="tick">
             <input type="checkbox" name="add" value="yes" checked />
-            <span>Let it add photos and comments as ${input.person.name}</span>
+            <span>It may also add photos and comments as ${input.person.name}</span>
           </label>`
         : ""}
       <button class="go" name="answer" value="yes">Allow</button>
