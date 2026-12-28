@@ -7,6 +7,7 @@ import {
   type SessionPayload,
 } from "../_lib/session";
 import { json, errorJson } from "../_lib/json";
+import { aiAccess } from "../_lib/ai/config";
 
 interface PersonRow {
   id: string;
@@ -18,14 +19,20 @@ async function listPeople(db: D1Database): Promise<PersonRow[]> {
   return results;
 }
 
-function describe(session: SessionPayload, people: PersonRow[]) {
-  return { role: session.role, name: session.name ?? null, named: session.named === true, people };
+function describe(session: SessionPayload, people: PersonRow[], env: Env) {
+  return {
+    role: session.role,
+    name: session.name ?? null,
+    named: session.named === true,
+    people,
+    ai: aiAccess(env) !== "off",
+  };
 }
 
 // Who this visitor is, and the names they can pick from. Behind the album
 // password like everything else, so the list of names is never public.
 export const onRequestGet: PagesFunction<Env> = async ({ env, data }) => {
-  return json(describe(getSession(data), await listPeople(env.DB)));
+  return json(describe(getSession(data), await listPeople(env.DB), env));
 };
 
 // "I am this person" or "I am a guest". Reissues the session cookie.
@@ -55,7 +62,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, data }) 
 
   const token = await createSession(next, env.SESSION_SECRET);
   const secure = new URL(request.url).protocol === "https:";
-  return json(describe(next, await listPeople(env.DB)), {
+  return json(describe(next, await listPeople(env.DB), env), {
     headers: { "Set-Cookie": sessionCookieHeader(token, secure) },
   });
 };

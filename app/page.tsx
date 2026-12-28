@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type KeyboardEvent } from "react";
 import LoginScreen from "@/components/LoginScreen";
 import PhotoGrid from "@/components/PhotoGrid";
@@ -211,6 +212,14 @@ export default function Page() {
       )}
 
       {site.slideshow.enabled && <SlideshowPanel />}
+
+      {session.ai && (
+        <p className="border-b border-rule px-4 py-3">
+          <Link href="/ai" className="text-base text-foil underline underline-offset-4">
+            Use this album with Claude or Gemini
+          </Link>
+        </p>
+      )}
 
       <PhotoGrid
         photos={photos}

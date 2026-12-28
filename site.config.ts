@@ -9,6 +9,13 @@ export const site = {
   // Where the album lives. Link previews need the full address of their image.
   url: "https://germany.thetyster.dev",
 
+  // Where the days begin and end when an AI app asks for "the photos from the
+  // 23rd", and the clock it is told photo times in.
+  timeZone: "Europe/Berlin",
+
+  // What the album is called inside someone's AI app.
+  aiName: "Germany album",
+
   // Browser tab and link previews.
   metaTitle: "Germany · Christmas 2026",
   description: "Share and view photos from our Germany Christmas trip",

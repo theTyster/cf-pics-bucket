@@ -3,6 +3,9 @@
   "name": "germany-trip-pics",
   "pages_build_output_dir": "out",
   "compatibility_date": "2026-09-02",
+  // The AI apps' sign-in fetches each app's own description of itself from an
+  // address the app gives. This keeps such a fetch on the public internet.
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "d1_databases": [
     {
       "binding": "DB",
@@ -27,6 +30,12 @@
     "SITE_SLUG": "germany-trip",
     // Countries that may open the site: home, plus where the trip goes.
     // Empty means anywhere.
-    "ALLOWED_COUNTRIES": "US,DE,AT,CH"
+    "ALLOWED_COUNTRIES": "US,DE,AT,CH",
+    // AI apps: "off", "look" (photos and comments) or "add" (also add photos
+    // and comments as the person who connected). Needs the KV namespace below
+    // and migration 0007 first; see "AI apps" in README.md.
+    "AI_ACCESS": "off"
   }
+  // Uncomment once the namespace exists, with the id Cloudflare gives it:
+  // , "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "" }]
 }
