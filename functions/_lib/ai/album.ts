@@ -230,5 +230,5 @@ async function read(env: Env, key: string): Promise<{ bytes: Uint8Array; mimeTyp
   if (!object) return null;
   const bytes = new Uint8Array(await object.arrayBuffer());
   const mimeType = pictureType(bytes);
-  return mimeType && { bytes, mimeType };
+  return mimeType ? { bytes, mimeType } : null;
 }
