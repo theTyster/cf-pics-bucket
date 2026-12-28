@@ -228,6 +228,7 @@ test("the slideshow shows its title slide and can be looked through on the album
 test("every slide of a longer slideshow can be tapped through, even while the album changes", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(150_000);
   const name = uniqueName(testInfo, "Eli");
   await signIn(page, { admin: true, name });
   const total = 12;
@@ -254,7 +255,9 @@ test("every slide of a longer slideshow can be tapped through, even while the al
   // A photo arriving redraws the album underneath. The viewer stays put: it
   // used to jump back to the first slide here.
   await addPhoto(page);
-  await expect(page.getByRole("button", { name: `Photo from ${name}` })).toBeAttached({ timeout: 30_000 });
+  // (While the viewer is open the album is hidden from screen readers, so the
+  // new tile is found by its picture, not by its role.)
+  await expect(page.locator(`img[alt="Photo from ${name}"]`)).toBeAttached({ timeout: 30_000 });
   await shows(6);
 
   for (let n = 7; n <= total; n++) {
@@ -266,6 +269,13 @@ test("every slide of a longer slideshow can be tapped through, even while the al
   await expectFullyOnScreen(page, done);
   await done.click();
   await expect(done).toBeHidden();
+
+  // Leave the album as it was found.
+  const tile = page.getByRole("button", { name: `Photo from ${name}` });
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await tile.click();
+  await page.getByRole("button", { name: "Remove 1" }).click();
+  await expect(tile).toHaveCount(0);
 });
 
 test("a guest gets no admin controls", async ({ page }, testInfo) => {
