@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { expect, request, test } from "@playwright/test";
 import {
   HEAVY_PHOTO,
   addHeavyPhoto,
@@ -214,6 +215,31 @@ test("the slideshow shows its title slide and can be looked through on the album
   await done.click();
   await expect(done).toBeHidden();
   await expectNoSidewaysScroll(page);
+
+  // Download hands over the deck itself. A phone's download leaves the sign-in
+  // cookie behind, so the link has to work without it; it used to save the
+  // 25 bytes of a "Not signed in" answer under the deck's name.
+  const link = page.getByRole("link", { name: "Download", exact: true });
+  const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+  const saved = readFileSync(await download.path());
+  expect(saved.subarray(0, 2).toString("latin1")).toBe("PK");
+  expect(saved.length).toBe(68);
+
+  const address = new URL((await link.getAttribute("href")) ?? "", page.url()).toString();
+  const noCookies = await request.newContext();
+  const bare = await noCookies.get(address);
+  expect(bare.status()).toBe(200);
+  expect((await bare.body()).length).toBe(68);
+  // Without the signed link, a browser is sent back to the album to sign in.
+  const unsigned = await noCookies.get(address.split("?")[0], {
+    headers: { accept: "text/html" },
+    maxRedirects: 0,
+  });
+  expect(unsigned.status()).toBe(303);
+  // And a made-up token opens nothing.
+  const forged = await noCookies.get(`${address.split("?")[0]}?token=9999999999.nope`, { maxRedirects: 0 });
+  expect(forged.status()).toBe(401);
+  await noCookies.dispose();
 
   // A new deck takes the old deck's pictures down with it.
   await page.locator('input[type="file"][accept=".pptx"]').setInputFiles({

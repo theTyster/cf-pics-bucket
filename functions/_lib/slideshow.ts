@@ -4,6 +4,10 @@ import type { Env } from "./env";
 // `${uuid}/` prefixes that photos and videos live under.
 export const SLIDESHOW_KEY = "_slideshow/slideshow.pptx";
 
+// What a slideshow download token is signed for. A photo's token is signed for
+// that photo's id; this stands in the same place, and no photo id looks like it.
+export const SLIDESHOW_DOWNLOAD_ID = "_slideshow";
+
 // Falls back to a plain name so a missing var never breaks a download.
 // A picture of each slide, so the album can show the deck without anyone
 // downloading it. Slide 1 is the title slide. Keys sort in slide order.

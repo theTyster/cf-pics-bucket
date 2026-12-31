@@ -35,6 +35,8 @@ export interface SlideshowInfo {
   // Pictures of the deck's slides, by slide number; slide 1 is the title.
   slides: number[];
   slidesVersion: number;
+  // Signs the download link; null while there is no file.
+  downloadToken: string | null;
 }
 
 export interface UploadedPart {
@@ -235,6 +237,10 @@ export function getSlideshow() {
 }
 
 export const SLIDESHOW_FILE_URL = "/api/slideshow/file";
+
+export function slideshowDownloadUrl(token: string): string {
+  return `${SLIDESHOW_FILE_URL}?token=${encodeURIComponent(token)}`;
+}
 
 export function replaceSlideshow(file: File) {
   return call<{ ok: true }>(SLIDESHOW_FILE_URL, {

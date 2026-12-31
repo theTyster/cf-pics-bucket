@@ -1,7 +1,7 @@
 import type { Env } from "../_lib/env";
 import { parseCookie, verifySession, verifyDownloadToken, SESSION_COOKIE } from "../_lib/session";
 import { errorJson } from "../_lib/json";
-import { TICKET_HEADER, isConfigured } from "../_lib/slideshow";
+import { SLIDESHOW_DOWNLOAD_ID, TICKET_HEADER, isConfigured } from "../_lib/slideshow";
 
 // Signing in and signing out must work without a valid session: /api/login is
 // how you get one, and /api/logout has to be able to clear a cookie whose
@@ -26,6 +26,22 @@ async function hasValidDownloadToken(url: URL, env: Env): Promise<boolean> {
   return verifyDownloadToken(token, match[1], env.SESSION_SECRET);
 }
 
+// The slideshow file is downloaded the same way a photo is, and a phone drops
+// the cookie from that request the same way. Without this the "download" was
+// the 25 bytes of the "Not signed in" answer, saved under the deck's name.
+const SLIDESHOW_FILE_PATH = "/api/slideshow/file";
+
+function isSlideshowDownload(request: Request, url: URL): boolean {
+  return request.method === "GET" && url.pathname.replace(/\/+$/, "") === SLIDESHOW_FILE_PATH;
+}
+
+async function hasValidSlideshowToken(request: Request, url: URL, env: Env): Promise<boolean> {
+  if (!isSlideshowDownload(request, url)) return false;
+  const token = url.searchParams.get("token");
+  if (!token) return false;
+  return verifyDownloadToken(token, SLIDESHOW_DOWNLOAD_ID, env.SESSION_SECRET);
+}
+
 // The slideshow rebuild job has no session. It carries a short-lived ticket in
 // a header instead, and only these routes will look at one; each of them checks
 // the ticket against the database itself before doing anything.
@@ -47,10 +63,21 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   if (PUBLIC_PATHS.has(url.pathname.replace(/\/+$/, ""))) return context.next();
   if (isTicketRoute(context.request, url)) return context.next();
   if (await hasValidDownloadToken(url, context.env)) return context.next();
+  if (await hasValidSlideshowToken(context.request, url, context.env)) {
+    context.data.slideshowDownload = true;
+    return context.next();
+  }
 
   const token = parseCookie(context.request.headers.get("Cookie"), SESSION_COOKIE);
   const session = token ? await verifySession(token, context.env.SESSION_SECRET) : null;
-  if (!session) return errorJson("Not signed in", 401);
+  if (!session) {
+    // A browser that came for the slideshow file goes back to the album, where
+    // it can sign in, rather than being handed an error to save as the file.
+    if (isSlideshowDownload(context.request, url) && (context.request.headers.get("accept") ?? "").includes("text/html")) {
+      return Response.redirect(new URL("/", url).toString(), 303);
+    }
+    return errorJson("Not signed in", 401);
+  }
 
   context.data.session = session;
   return context.next();

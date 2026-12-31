@@ -11,9 +11,10 @@ import {
 } from "../../_lib/slideshow";
 
 // Download the slideshow. Signed-in people only: the deck is full of the same
-// photos the album is.
+// photos the album is. A download token counts as signed in here, because only
+// a signed-in album is ever given one (see the gate in ../_middleware.ts).
 export const onRequestGet: PagesFunction<Env> = async ({ env, data }) => {
-  if (!data.session) return errorJson("Not signed in", 401);
+  if (!data.session && data.slideshowDownload !== true) return errorJson("Not signed in", 401);
   const object = await env.PHOTOS.get(SLIDESHOW_KEY);
   if (!object) return errorJson("The slideshow isn't here yet", 404);
   return new Response(object.body, {

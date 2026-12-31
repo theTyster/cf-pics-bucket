@@ -1,7 +1,7 @@
 import type { Env } from "../../_lib/env";
-import { getSession } from "../../_lib/session";
+import { getSession, signDownloadToken } from "../../_lib/session";
 import { json } from "../../_lib/json";
-import { SLIDESHOW_KEY, listSlides } from "../../_lib/slideshow";
+import { SLIDESHOW_DOWNLOAD_ID, SLIDESHOW_KEY, listSlides } from "../../_lib/slideshow";
 
 // What the album needs to draw the slideshow strip: is there a file yet, how
 // fresh is it, and may this person replace it.
@@ -22,5 +22,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env, data }) => {
     canReplace: session.role === "admin",
     slides: slides.numbers,
     slidesVersion: slides.version,
+    // Goes on the download link, since a phone's download leaves the cookie behind.
+    downloadToken: head ? await signDownloadToken(SLIDESHOW_DOWNLOAD_ID, env.SESSION_SECRET) : null,
   });
 };

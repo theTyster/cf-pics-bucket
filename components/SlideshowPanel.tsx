@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import {
   ApiError,
-  SLIDESHOW_FILE_URL,
+  getSlideshow,
+  slideshowDownloadUrl,
   clearSlides,
   putSlide,
   replaceSlideshow,
@@ -34,6 +35,7 @@ export default function SlideshowPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const [fetching, setFetching] = useState(false);
   const deckInput = useRef<HTMLInputElement>(null);
   const slidesInput = useRef<HTMLInputElement>(null);
 
@@ -75,6 +77,32 @@ export default function SlideshowPanel() {
     }
   }
 
+  // The link on the page may be a day old. Ask the album first: that proves
+  // this person is still signed in and the file is there, and brings a fresh
+  // link. Anything wrong is said here, never saved as a tiny broken file.
+  async function handleDownload(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    if (fetching) return;
+    setFetching(true);
+    setError(null);
+    try {
+      const fresh = await getSlideshow();
+      if (!fresh.available || !fresh.downloadToken) {
+        setError("The slideshow file isn't on the album right now.");
+        return;
+      }
+      window.location.assign(slideshowDownloadUrl(fresh.downloadToken));
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? "You're signed out. Reload the page, sign in and try the download again."
+          : "The slideshow didn't download. Check your connection and try again."
+      );
+    } finally {
+      setFetching(false);
+    }
+  }
+
   if (!info) return null;
 
   const slides = info.slides.map((number) => ({ number, src: slideUrl(number, info.slidesVersion) }));
@@ -93,10 +121,12 @@ export default function SlideshowPanel() {
             {info.pickCount > 0 && ` · ${info.pickCount} ${info.pickCount === 1 ? "photo" : "photos"} picked`}
           </p>
         </div>
-        {info.available && (
+        {info.available && info.downloadToken && (
           <a
-            href={SLIDESHOW_FILE_URL}
+            href={slideshowDownloadUrl(info.downloadToken)}
             download
+            onClick={handleDownload}
+            aria-busy={fetching}
             className="whitespace-nowrap rounded-sm border border-foil px-4 py-3 text-base font-semibold text-foil"
           >
             Download
