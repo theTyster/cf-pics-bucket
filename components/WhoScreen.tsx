@@ -104,7 +104,7 @@ export default function WhoScreen({ onDone, onCancel }: { onDone: () => void; on
 
         {session.ai && session.named && (
           <Link href="/ai" className="self-start text-base text-foil underline underline-offset-4">
-            Use this album with Claude or Gemini
+            Use this album with Claude, Gemini or Grok
           </Link>
         )}
 

@@ -35,15 +35,21 @@ export function isLoopback(url: URL): boolean {
 // Where access may be sent. Someone could otherwise make up an app, name it
 // "Claude", and send a relative a link that asks to connect it. Only addresses
 // that belong to these apps are accepted, whatever an app calls itself.
+// A path ending in "*" stands for everything that starts that way.
 const APP_CALLBACKS = [
   { name: "Claude", host: "claude.ai", path: "/api/mcp/auth_callback" },
   { name: "Claude", host: "claude.com", path: "/api/mcp/auth_callback" },
   // Gemini. The rest of that Google address is every other developer's, so
   // only the part it uses for apps people add themselves counts.
-  { name: "Gemini", host: "oauth-redirect.googleusercontent.com", path: "/r/user_bound_custom-mcp-" },
+  { name: "Gemini", host: "oauth-redirect.googleusercontent.com", path: "/r/user_bound_custom-mcp-*" },
   // ChatGPT. Only some of its plans let people add an app like this (see the
   // README); the ones that do need nothing else here.
-  { name: "ChatGPT", host: "chatgpt.com", path: "/connector" },
+  { name: "ChatGPT", host: "chatgpt.com", path: "/connector*" },
+  // Grok. Exactly the two addresses it publishes for itself, at
+  // grok.com/oauth/mcp-client.json. "Grok Bot" is another product, signs in
+  // through other addresses, and is not let in.
+  { name: "Grok", host: "grok.com", path: "/connectors-oauth-exchange-code/" },
+  { name: "Grok", host: "console.x.ai", path: "/connectors-oauth-exchange-code/" },
 ] as const;
 
 // Which app an address belongs to; null for one the album doesn't know. The
@@ -60,8 +66,13 @@ export function knownApp(redirectUri: string): { name: string | null; onThisComp
   // could have asked, so the page says so instead of vouching for a name.
   if (isLoopback(url)) return { name: null, onThisComputer: true };
   if (url.protocol !== "https:" || url.port !== "") return null;
-  const app = APP_CALLBACKS.find((known) => known.host === url.hostname && url.pathname.startsWith(known.path));
+  const app = APP_CALLBACKS.find((known) => known.host === url.hostname && pathMatches(known.path, url));
   return app ? { name: app.name, onThisComputer: false } : null;
+}
+
+function pathMatches(known: string, url: URL): boolean {
+  if (known.endsWith("*")) return url.pathname.startsWith(known.slice(0, -1));
+  return url.pathname === known && url.search === "" && url.hash === "";
 }
 
 // What one person's apps can add in 24 hours. Far above what anyone means to

@@ -238,7 +238,7 @@ export default function Page() {
       {session.ai && !selectionMode && (
         <p className="px-4 pb-10 text-center">
           <Link href="/ai" className="text-base text-foil underline underline-offset-4">
-            Use this album with Claude or Gemini
+            Use this album with Claude, Gemini or Grok
           </Link>
         </p>
       )}

@@ -127,7 +127,7 @@ Set `url` in `site.config.ts` to the album's address so the preview resolves.
 
 ## AI apps
 
-People can let their own AI app (Claude, Gemini) use the album: see the photos
+People can let their own AI app (Claude, Gemini, Grok) use the album: see the photos
 and comments, and add a comment or a photo as themselves. The album is then an
 MCP server at `/mcp`. The page at `/ai` explains how to connect, lists what is
 connected and ends it.
@@ -157,8 +157,8 @@ How someone gets in, and out:
   Taking a name off the list ends its connections too.
 - Someone who still has the album password and an allowed name can connect
   again. Untick the name, and change `GUEST_PASSWORD`, to keep someone out.
-- Access is only ever sent to addresses that belong to Claude, Gemini or
-  ChatGPT, or to a program on the person's own computer (`_lib/ai/config.ts`).
+- Access is only ever sent to addresses that belong to Claude, Gemini,
+  Grok or ChatGPT, or to a program on the person's own computer (`_lib/ai/config.ts`).
   An unknown app is turned away before the question is asked.
 
 What an app can do is the list of tools in `functions/_lib/ai/tools.ts`:
@@ -178,6 +178,9 @@ Which apps, read on their makers' help pages in December 2026:
 - Claude: every plan. Added at claude.ai, then it works in the phone app.
 - Gemini: adults in the US with a personal Google account. Added at
   gemini.google.com, then it works in the phone app.
+- Grok: xAI says connectors are for everyone; some other guides say adding your
+  own needs a paid plan. Added at grok.com/connectors, then it works in the
+  phone app. "Grok Bot" is a separate product and is not on the list.
 - ChatGPT: Business, Enterprise and Edu; Pro for looking only. Its address is
   already on the list, so nothing changes here if OpenAI opens it to more plans.
 
