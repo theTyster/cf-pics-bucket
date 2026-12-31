@@ -42,8 +42,8 @@ const APP_CALLBACKS = [
   // Gemini. The rest of that Google address is every other developer's, so
   // only the part it uses for apps people add themselves counts.
   { name: "Gemini", host: "oauth-redirect.googleusercontent.com", path: "/r/user_bound_custom-mcp-*" },
-  // ChatGPT. Only some of its plans let people add an app like this (see the
-  // README); the ones that do need nothing else here.
+  // ChatGPT on the web, which only some of its plans may use for this (see the
+  // README). Its desktop app comes in through the person's own computer, below.
   { name: "ChatGPT", host: "chatgpt.com", path: "/connector*" },
   // Grok. Exactly the two addresses it publishes for itself, at
   // grok.com/oauth/mcp-client.json. "Grok Bot" is another product, signs in
@@ -62,7 +62,7 @@ export function knownApp(redirectUri: string): { name: string | null; onThisComp
   } catch {
     return null;
   }
-  // An app on the person's own computer, such as Claude Code. Anything there
+  // An app on the person's own computer, such as ChatGPT's app or Claude Code. Anything there
   // could have asked, so the page says so instead of vouching for a name.
   if (isLoopback(url)) return { name: null, onThisComputer: true };
   if (url.protocol !== "https:" || url.port !== "") return null;

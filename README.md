@@ -127,8 +127,8 @@ Set `url` in `site.config.ts` to the album's address so the preview resolves.
 
 ## AI apps
 
-People can let their own AI app (Claude, Gemini, Grok) use the album: see the photos
-and comments, and add a comment or a photo as themselves. The album is then an
+People can let their own AI app (Claude, Gemini, Grok, ChatGPT) use the album: see
+the photos and comments, and add a comment or a photo as themselves. The album is then an
 MCP server at `/mcp`. The page at `/ai` explains how to connect, lists what is
 connected and ends it.
 
@@ -181,8 +181,12 @@ Which apps, read on their makers' help pages in December 2026:
 - Grok: xAI says connectors are for everyone; some other guides say adding your
   own needs a paid plan. Added at grok.com/connectors, then it works in the
   phone app. "Grok Bot" is a separate product and is not on the list.
-- ChatGPT: Business, Enterprise and Edu; Pro for looking only. Its address is
-  already on the list, so nothing changes here if OpenAI opens it to more plans.
+- ChatGPT: the desktop app, in Work or Codex, on Plus, Pro, Business, Enterprise
+  and Edu. OpenAI's table doesn't list this for Free or Go. The app connects as
+  "Codex" and signs in through the person's own computer, so the page can't
+  vouch for its name. Not in the phone app. On chatgpt.com, only Business,
+  Enterprise and Edu can add it, and Pro for looking only; that address is on
+  the list too.
 
 The firewall rule on the domain lets in only a few countries. The AI companies'
 computers make the requests, not the person's phone, so an app whose computers

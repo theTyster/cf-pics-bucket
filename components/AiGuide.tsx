@@ -4,6 +4,9 @@ import { site } from "@/site.config";
 
 const ADDRESS = `${site.url}/mcp`;
 
+// ChatGPT's app may take only letters, numbers and dashes in a name.
+const SERVER_NAME = site.aiName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
 // Claude has a link that opens its form with the name and address filled in.
 const CLAUDE_LINK = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent(
   site.aiName
@@ -36,7 +39,7 @@ export default function AiGuide() {
     <section aria-label="How to connect" className="flex flex-col">
       <p className="pb-5 text-lg leading-relaxed">
         Do you use Claude, Gemini or Grok on your phone? You can let it see this album. Then you can ask things like
-        &ldquo;Which photos are from the Christmas market?&rdquo; It takes a few minutes, and you only do it once.
+        &ldquo;Which photos are from the Christmas market?&rdquo; It takes a few minutes, and you only do it once. ChatGPT can do it too, on a computer.
       </p>
 
       <App name="Claude" note="Works with every Claude plan, the free one too">
@@ -156,17 +159,55 @@ export default function AiGuide() {
         </p>
       </App>
 
-      <App name="ChatGPT" note="Not with a Free or Plus account">
+      <App name="ChatGPT" note="On a computer, with ChatGPT Plus or higher">
         <p className="text-lg leading-relaxed">
-          OpenAI lets only some accounts connect to an album like this one: Business, Enterprise and school
-          accounts, and Pro just for looking. If you have Free or Plus, everything is still right here in the album,
-          and the free Claude app can connect.
+          This one works in the ChatGPT app on a computer, not on your phone. Open this page on that computer, so you
+          can copy the address there.
+        </p>
+        <Steps>
+          <li>
+            <span className="mb-3 block">
+              Open the ChatGPT app on your computer. If you don&apos;t have it, get it here and sign in.
+            </span>
+            <a href="https://chatgpt.com/download/" target="_blank" rel="noreferrer" className={button}>
+              Get the ChatGPT app
+            </a>
+          </li>
+          <li>
+            <span className="mb-3 block">Copy the album&apos;s address.</span>
+            <CopyAddress address={ADDRESS} />
+          </li>
+          <li>
+            In the ChatGPT app, open <b>Settings</b>. Type <b>MCP</b> in the search there and choose{" "}
+            <b>MCP servers</b>. In some versions it&apos;s under <b>Plugins</b>.
+          </li>
+          <li>
+            Choose <b>Add server</b>, or <b>Add</b> and then <b>Add MCP server</b>.
+          </li>
+          <li>
+            Type <b>{SERVER_NAME}</b> as the name, choose <b>Streamable HTTP</b>, paste the address and choose{" "}
+            <b>Save</b>. If you see <b>Restart</b>, choose it.
+          </li>
+          <li>
+            Choose <b>Authenticate</b> next to {SERVER_NAME}. This album opens in your browser.
+          </li>
+          <li>
+            Type the album password, choose your name and choose <b>Allow</b>. The page may say Codex. That is the part
+            of ChatGPT that connects.
+          </li>
+          <li>
+            Back in the ChatGPT app, start a new chat, switch from <b>Chat</b> to <b>Work</b> and ask:{" "}
+            <b>What is in our {site.aiName}?</b>
+          </li>
+        </Steps>
+        <p className={aside}>
+          ChatGPT can&apos;t find the album? Check that <b>Work</b> is chosen, not <b>Chat</b>. If it asks whether it
+          may use the album, say yes.
         </p>
         <p className={aside}>
-          With one of those accounts, on a computer: open ChatGPT, choose <b>Plugins</b>, the plus button and{" "}
-          <b>Add custom MCP server</b>, and paste this address.
+          OpenAI lists this for Plus, Pro, Business, Enterprise and school accounts, not for Free. No computer, or a
+          Free account? The free Claude app can connect on your phone.
         </p>
-        <CopyAddress address={ADDRESS} />
       </App>
     </section>
   );
