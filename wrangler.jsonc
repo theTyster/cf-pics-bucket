@@ -33,9 +33,14 @@
     "ALLOWED_COUNTRIES": "US,DE,AT,CH",
     // AI apps: "off", "look" (photos and comments) or "add" (also add photos
     // and comments as the person who connected). Needs the KV namespace below
-    // and migration 0007 first; see "AI apps" in README.md.
-    "AI_ACCESS": "off"
-  }
-  // Uncomment once the namespace exists, with the id Cloudflare gives it:
-  // , "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "" }]
+    // and migration 0007; see "AI apps" in README.md.
+    "AI_ACCESS": "add"
+  },
+  // Where the AI apps' sign-in library keeps its tokens (hashed).
+  "kv_namespaces": [
+    {
+      "binding": "OAUTH_KV",
+      "id": "35ca6f1d486b4bae9abed19ea302f448"
+    }
+  ]
 }

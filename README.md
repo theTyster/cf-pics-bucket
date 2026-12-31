@@ -132,8 +132,8 @@ and comments, and add a comment or a photo as themselves. The album is then an
 MCP server at `/mcp`. The page at `/ai` explains how to connect, lists what is
 connected and ends it.
 
-**It is off until three things are true**, and switching any of them back turns
-all of it off again without touching the album:
+**It has been on since December 31, 2026.** It needs three things. To turn all of
+it off without touching the album, set `AI_ACCESS` to `"off"` and push:
 
 1. Migration 0007 is applied. It only adds: `npx wrangler d1 migrations apply germany-trip-pics --remote`
 2. A KV namespace exists and is bound as `OAUTH_KV` in `wrangler.jsonc`:
