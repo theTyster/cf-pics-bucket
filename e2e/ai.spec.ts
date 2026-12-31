@@ -18,6 +18,8 @@ import {
 const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
 const GEMINI = "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1-album";
 const GROK = "https://grok.com/connectors-oauth-exchange-code/";
+// Where ChatGPT's desktop app listens: its own computer, on any free port.
+const CHATGPT_APP = "http://127.0.0.1:41653/callback";
 
 // The deep checks don't depend on the screen, so two are enough for them.
 const DEEP = ["iphone-15", "desktop"];
@@ -198,6 +200,10 @@ test("someone connects an AI app: password, name, yes", async ({ page, playwrigh
   await expect(page.getByRole("link", { name: "Open Grok" })).toHaveAttribute("href", "https://grok.com/connectors");
   await expectNoSidewaysScroll(page);
   await snap(page, testInfo, "6-guide-grok");
+  await page.getByText("On a computer, with ChatGPT Plus or higher").click();
+  await expect(page.getByText("germany-album").first()).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await snap(page, testInfo, "7-guide-chatgpt");
 
   page.on("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: `Disconnect Claude for ${name}` }).click();
@@ -289,18 +295,30 @@ test("a connected app looks and adds as that person, until the admin says no", a
   expect(refused.status).toBe(401);
 });
 
-test("Grok can be connected too", async ({ page, baseURL }, testInfo) => {
-  test.skip(!DEEP.includes(testInfo.project.name), "doesn't depend on the screen");
-  await signIn(page, { admin: true, name: uniqueName(testInfo, "Kit") });
-  const app = await startConnecting(baseURL ?? "", GROK);
-  const landed = await catchReturn(page, GROK);
-  await page.goto(app.signInAddress.href);
-  await expect(page.getByRole("heading", { name: "Let Grok use the album?" })).toBeVisible();
-  await page.getByRole("button", { name: "Allow", exact: true }).click();
-  await expect(page.getByText("Back in the app")).toBeVisible();
-  const client = await app.finish(landed() as URL);
-  expect(words(await client.callTool({ name: "album_summary", arguments: {} }))).not.toBe("");
-});
+for (const { app: title, callback, heading, warning } of [
+  { app: "Grok", callback: GROK, heading: "Let Grok use the album?", warning: "Access goes to grok.com" },
+  // It says its own name, which the album can't check, so the page warns.
+  {
+    app: "ChatGPT's desktop app",
+    callback: CHATGPT_APP,
+    heading: "Let Whatever it likes use the album?",
+    warning: "a program on this computer",
+  },
+]) {
+  test(`${title} can be connected too`, async ({ page, baseURL }, testInfo) => {
+    test.skip(!DEEP.includes(testInfo.project.name), "doesn't depend on the screen");
+    await signIn(page, { admin: true, name: uniqueName(testInfo, "Kit") });
+    const app = await startConnecting(baseURL ?? "", callback);
+    const landed = await catchReturn(page, callback);
+    await page.goto(app.signInAddress.href);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(page.getByText(warning)).toBeVisible();
+    await page.getByRole("button", { name: "Allow", exact: true }).click();
+    await expect(page.getByText("Back in the app")).toBeVisible();
+    const client = await app.finish(landed() as URL);
+    expect(words(await client.callTool({ name: "album_summary", arguments: {} }))).not.toBe("");
+  });
+}
 
 test("strangers get nothing", async ({ page, playwright, baseURL }, testInfo) => {
   test.skip(!DEEP.includes(testInfo.project.name), "doesn't depend on the screen");
