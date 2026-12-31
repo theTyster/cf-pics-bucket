@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type KeyboardEvent } from "react";
 import LoginScreen from "@/components/LoginScreen";
 import PhotoGrid from "@/components/PhotoGrid";
@@ -232,6 +233,14 @@ export default function Page() {
             {loadingMore ? "Loading…" : "Load more photos"}
           </button>
         </div>
+      )}
+
+      {session.ai && !selectionMode && (
+        <p className="px-4 pb-10 text-center">
+          <Link href="/ai" className="text-base text-foil underline underline-offset-4">
+            Use this album with Claude or Gemini
+          </Link>
+        </p>
       )}
 
       {selectionMode && (

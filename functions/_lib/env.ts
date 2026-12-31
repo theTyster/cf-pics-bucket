@@ -10,4 +10,9 @@ export interface Env {
   // Comma-separated ISO country codes that may open the site; empty or unset
   // means anywhere.
   ALLOWED_COUNTRIES?: string;
+  // AI apps (see _lib/ai/config.ts). Both have to be there for any of it to
+  // answer: the namespace the sign-in library keeps its tokens in, and the
+  // switch, "look" or "add".
+  OAUTH_KV?: KVNamespace;
+  AI_ACCESS?: string;
 }

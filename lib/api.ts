@@ -93,6 +93,8 @@ export interface SessionInfo {
   name: string | null;
   named: boolean;
   people: Person[];
+  // Whether AI apps can be connected to this album at all.
+  ai: boolean;
 }
 
 export function getSessionInfo() {
@@ -118,6 +120,43 @@ export function addPerson(name: string) {
 
 export function removePerson(id: string) {
   return call<{ ok: true }>(`/api/people/${id}`, { method: "DELETE" });
+}
+
+// An AI app someone connected to the album.
+export interface AiConnection {
+  id: string;
+  personName: string;
+  appName: string;
+  appHost: string;
+  canAdd: boolean;
+  createdAt: number;
+  lastUsedAt: number | null;
+}
+
+export interface AiInfo {
+  access: "off" | "look" | "add";
+  name: string | null;
+  isAdmin: boolean;
+  // Your own, or everyone's for the admin.
+  connections: AiConnection[];
+  // For the admin only: who may connect an app.
+  people: { id: string; name: string; allowed: boolean }[];
+}
+
+export function getAiInfo() {
+  return call<AiInfo>("/api/ai/connections");
+}
+
+export function disconnectAi(id: string) {
+  return call<{ ok: true }>(`/api/ai/connections/${id}`, { method: "DELETE" });
+}
+
+export function setAiAllowed(personId: string, allowed: boolean) {
+  return call<{ ok: true; allowed: boolean }>(`/api/ai/people/${personId}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ allowed }),
+  });
 }
 
 // The link preview photo: whether one is set, setting it, taking it down.

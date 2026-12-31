@@ -125,6 +125,68 @@ of that photo is then served at `/preview.jpg` **without the password**, so chat
 apps can show it when the link is shared. Nothing else in the album is public.
 Set `url` in `site.config.ts` to the album's address so the preview resolves.
 
+## AI apps
+
+People can let their own AI app (Claude, Gemini) use the album: see the photos
+and comments, and add a comment or a photo as themselves. The album is then an
+MCP server at `/mcp`. The page at `/ai` explains how to connect, lists what is
+connected and ends it.
+
+**It has been on since December 31, 2026.** It needs three things. To turn all of
+it off without touching the album, set `AI_ACCESS` to `"off"` and push:
+
+1. Migration 0007 is applied. It only adds: `npx wrangler d1 migrations apply germany-trip-pics --remote`
+2. A KV namespace exists and is bound as `OAUTH_KV` in `wrangler.jsonc`:
+   `npx wrangler kv namespace create OAUTH_KV`
+3. `AI_ACCESS` in `wrangler.jsonc` is `"add"`, or `"look"` for looking only.
+   `"off"` is the kill switch.
+
+No new password or secret is needed.
+
+How someone gets in, and out:
+
+- Their app sends them to `/authorize`. They give the album password, pick
+  their name and tap Allow. The app never sees the password. It gets a token
+  that lasts an hour and renews itself, and stops working after 60 days unused.
+  This is Cloudflare's own library, `@cloudflare/workers-oauth-provider`.
+- It is the same family trust as the album: whoever has the album password can
+  pick any name. An app always acts as an ordinary person, never as the admin.
+- Every request looks its connection up in `ai_connections` first, so ending
+  one works at once. A person can disconnect their own app at `/ai`. The admin
+  can disconnect anyone's, or untick a name there so it can't connect any.
+  Taking a name off the list ends its connections too.
+- Someone who still has the album password and an allowed name can connect
+  again. Untick the name, and change `GUEST_PASSWORD`, to keep someone out.
+- Access is only ever sent to addresses that belong to Claude, Gemini or
+  ChatGPT, or to a program on the person's own computer (`_lib/ai/config.ts`).
+  An unknown app is turned away before the question is asked.
+
+What an app can do is the list of tools in `functions/_lib/ai/tools.ts`:
+`album_summary`, `find_photos`, `see_photos`, `add_comment`, `add_photo`. None
+of them changes or removes anything. Pictures are the 400 px copies the album
+makes for its grid, never the originals, which hold the exact place they were
+taken. (The 1600 px copies are too big for one answer to Claude.) Additions go
+through the album's own routes, are capped per person per day, and are recorded
+in `ai_additions` so they can be found again.
+
+`add_photo` hands out an address that takes one photo, once, for 15 minutes.
+Only an app that can send files itself (Claude Code, for one) can use it; the
+phone apps can't, so there people add photos in the album.
+
+Which apps, read on their makers' help pages in December 2026:
+
+- Claude: every plan. Added at claude.ai, then it works in the phone app.
+- Gemini: adults in the US with a personal Google account. Added at
+  gemini.google.com, then it works in the phone app.
+- ChatGPT: Business, Enterprise and Edu; Pro for looking only. Its address is
+  already on the list, so nothing changes here if OpenAI opens it to more plans.
+
+The firewall rule on the domain lets in only a few countries. The AI companies'
+computers make the requests, not the person's phone, so an app whose computers
+sit in another country is turned away there. `ALLOWED_COUNTRIES` applies too.
+
+`e2e/ai.spec.ts` runs all of it with the official MCP client and a real browser.
+
 ## Three sizes of every photo
 
 Each photo is kept in up to three sizes in the R2 bucket, all under `<id>/`:

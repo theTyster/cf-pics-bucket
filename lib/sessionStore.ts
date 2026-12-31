@@ -17,7 +17,7 @@ export interface SessionState extends SessionInfo {
   failed: boolean;
 }
 
-const EMPTY: SessionState = { loaded: false, failed: false, role: "guest", name: null, named: false, people: [] };
+const EMPTY: SessionState = { loaded: false, failed: false, role: "guest", name: null, named: false, people: [], ai: false };
 
 const sessionStore = createStore<SessionState>(EMPTY);
 
