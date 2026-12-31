@@ -17,7 +17,7 @@ export function authServer(origin: string): OAuthAuthorizationServer<Env> {
       issuer: origin,
       resources: [`${origin}${MCP_PATH}`],
       scopesSupported: [SCOPE_LOOK, SCOPE_ADD, SCOPE_STAY],
-      // How Claude and ChatGPT say who they are. Needs the compatibility flag
+      // How Claude, ChatGPT and Grok say who they are. Needs the compatibility flag
       // global_fetch_strictly_public, set in wrangler.jsonc.
       clientIdMetadataDocumentEnabled: true,
       // The older way, still what Gemini uses.
@@ -28,7 +28,7 @@ export function authServer(origin: string): OAuthAuthorizationServer<Env> {
         if (Array.isArray(uris) && uris.some((uri) => typeof uri === "string" && knownApp(uri))) return;
         return {
           code: "invalid_redirect_uri",
-          description: "This album only connects to Claude, ChatGPT and Gemini.",
+          description: "This album only connects to Claude, Gemini, Grok and ChatGPT.",
           status: 400,
         };
       },

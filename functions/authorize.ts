@@ -217,7 +217,7 @@ function unknownApp(): Response {
     "Unknown app",
     messagePage(
       "This isn't an app the album knows",
-      "The album only connects to Claude, Gemini and ChatGPT. If someone sent you this link, don't go on."
+      "The album only connects to Claude, Gemini, Grok and ChatGPT. If someone sent you this link, don't go on."
     ),
     { status: 400 }
   );

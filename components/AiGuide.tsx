@@ -35,7 +35,7 @@ export default function AiGuide() {
   return (
     <section aria-label="How to connect" className="flex flex-col">
       <p className="pb-5 text-lg leading-relaxed">
-        Do you use Claude or Gemini on your phone? You can let it see this album. Then you can ask things like
+        Do you use Claude, Gemini or Grok on your phone? You can let it see this album. Then you can ask things like
         &ldquo;Which photos are from the Christmas market?&rdquo; It takes a few minutes, and you only do it once.
       </p>
 
@@ -112,6 +112,47 @@ export default function AiGuide() {
         <p className={aside}>
           No <b>Add a custom app</b>? Google hasn&apos;t given it to every account. It also needs <b>History</b> to
           be on, and doesn&apos;t work with an account from work or school.
+        </p>
+      </App>
+
+      <App name="Grok" note="With your own Grok account">
+        <Steps>
+          <li>
+            <span className="mb-3 block">Copy the album&apos;s address.</span>
+            <CopyAddress address={ADDRESS} />
+          </li>
+          <li>
+            <span className="mb-3 block">
+              Open Grok&apos;s website and sign in the same way as in your Grok app. A computer is easiest.
+            </span>
+            <a href="https://grok.com/connectors" target="_blank" rel="noreferrer" className={button}>
+              Open Grok
+            </a>
+          </li>
+          <li>
+            Choose <b>New Connector</b>, then <b>Custom</b>.
+          </li>
+          <li>
+            Type <b>{site.aiName}</b> as the name, paste the address and choose <b>Add Connector</b>. This album
+            opens.
+          </li>
+          <li>
+            Type the album password, tap your name and tap <b>Allow</b>.
+          </li>
+          <li>
+            Open your Grok app, start a new chat and ask: <b>What is in our {site.aiName}?</b>
+          </li>
+        </Steps>
+        <p className={aside}>
+          The album doesn&apos;t open? Let Grok&apos;s website open pop-up windows, then try again.
+        </p>
+        <p className={aside}>
+          The button opens your Grok app instead of the website? Press and hold the button and choose to open it in
+          your browser.
+        </p>
+        <p className={aside}>
+          No <b>Custom</b>? It may need a paid Grok plan. On a Grok account from work, the person who runs it has to
+          add the album.
         </p>
       </App>
 

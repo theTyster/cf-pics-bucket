@@ -14,9 +14,10 @@ import {
 // AI apps, end to end: the official MCP client signs in the way Claude does
 // (it registers, sends the person to the album, and trades their yes for a
 // token) while a real browser does the person's part. Nothing here talks to
-// Claude, Gemini or ChatGPT themselves.
+// Claude, Gemini, Grok or ChatGPT themselves.
 const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
 const GEMINI = "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1-album";
+const GROK = "https://grok.com/connectors-oauth-exchange-code/";
 
 // The deep checks don't depend on the screen, so two are enough for them.
 const DEEP = ["iphone-15", "desktop"];
@@ -75,7 +76,7 @@ async function startConnecting(baseURL: string, callback: string): Promise<App> 
 
 // The person's answer sends their browser on to the app's own address. The test
 // stops it there and reads the address instead: these tests must never reach
-// the real Claude or Google. (A route on that address would not do: Playwright
+// the real Claude, Google or Grok. (A route on that address would not do: Playwright
 // doesn't offer redirects to routes.)
 async function catchReturn(page: Page, callback: string): Promise<() => URL | null> {
   let landed: URL | null = null;
@@ -193,6 +194,10 @@ test("someone connects an AI app: password, name, yes", async ({ page, playwrigh
   await page.getByText("For adults in the US").click();
   await expectNoSidewaysScroll(page);
   await snap(page, testInfo, "5-guide-gemini");
+  await page.getByText("With your own Grok account").click();
+  await expect(page.getByRole("link", { name: "Open Grok" })).toHaveAttribute("href", "https://grok.com/connectors");
+  await expectNoSidewaysScroll(page);
+  await snap(page, testInfo, "6-guide-grok");
 
   page.on("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: `Disconnect Claude for ${name}` }).click();
@@ -205,7 +210,7 @@ test("someone connects an AI app: password, name, yes", async ({ page, playwrigh
 
 test("the album says it can be used with an AI app", async ({ page }, testInfo) => {
   await signIn(page, { admin: true, name: uniqueName(testInfo, "Hal") });
-  const link = page.getByRole("link", { name: "Use this album with Claude or Gemini" });
+  const link = page.getByRole("link", { name: "Use this album with Claude, Gemini or Grok" });
   await expect(link).toBeVisible();
   await expectNoSidewaysScroll(page);
   await link.click();
@@ -284,6 +289,19 @@ test("a connected app looks and adds as that person, until the admin says no", a
   expect(refused.status).toBe(401);
 });
 
+test("Grok can be connected too", async ({ page, baseURL }, testInfo) => {
+  test.skip(!DEEP.includes(testInfo.project.name), "doesn't depend on the screen");
+  await signIn(page, { admin: true, name: uniqueName(testInfo, "Kit") });
+  const app = await startConnecting(baseURL ?? "", GROK);
+  const landed = await catchReturn(page, GROK);
+  await page.goto(app.signInAddress.href);
+  await expect(page.getByRole("heading", { name: "Let Grok use the album?" })).toBeVisible();
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await expect(page.getByText("Back in the app")).toBeVisible();
+  const client = await app.finish(landed() as URL);
+  expect(words(await client.callTool({ name: "album_summary", arguments: {} }))).not.toBe("");
+});
+
 test("strangers get nothing", async ({ page, playwright, baseURL }, testInfo) => {
   test.skip(!DEEP.includes(testInfo.project.name), "doesn't depend on the screen");
   const stranger = await playwright.request.newContext({ baseURL });
@@ -302,6 +320,12 @@ test("strangers get nothing", async ({ page, playwright, baseURL }, testInfo) =>
     });
   expect((await register("https://claude.ai.example.com/api/mcp/auth_callback")).status()).toBe(400);
   expect((await register("https://oauth-redirect.googleusercontent.com/r/someone-else")).status()).toBe(400);
+  // Grok's two addresses count only exactly as it publishes them.
+  expect((await register(`${GROK}more`)).status()).toBe(400);
+  expect((await register(`${GROK}?to=elsewhere`)).status()).toBe(400);
+  expect((await register("https://grok.com/connectors/oauth/callback")).status()).toBe(400);
+  expect((await register("https://grok.com.example.com/connectors-oauth-exchange-code/")).status()).toBe(400);
+  expect((await register("https://console.x.ai/connectors-oauth-exchange-code/")).status()).toBe(201);
   await stranger.dispose();
 
   // "Don't allow" sends the app away with nothing.
