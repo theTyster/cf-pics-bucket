@@ -7,6 +7,7 @@ import PhotoGrid from "@/components/PhotoGrid";
 import PhotoViewer from "@/components/PhotoViewer";
 import SelectionBar from "@/components/SelectionBar";
 import SlideshowPanel from "@/components/SlideshowPanel";
+import UploaderFilter from "@/components/UploaderFilter";
 import UploadButton from "@/components/UploadButton";
 import { addPhoto, loadFirstPage, loadMore, removePhoto, signOut, useAlbum } from "@/lib/albumStore";
 import { loadComments } from "@/lib/commentsStore";
@@ -17,7 +18,7 @@ import { site } from "@/site.config";
 export default function Page() {
   // What came from the server lives in the album store; what is only about
   // this screen (which photo is open, what is ticked) stays here.
-  const { authStatus, photos, nextCursor, loadingMore, loadError } = useAlbum();
+  const { authStatus, photos, nextCursor, loadingMore, loadError, filter, loading } = useAlbum();
   const session = useSession();
   // The "who are you?" screen, reopened from the header to switch names.
   const [switching, setSwitching] = useState(false);
@@ -213,14 +214,31 @@ export default function Page() {
 
       {site.slideshow.enabled && <SlideshowPanel />}
 
-      <PhotoGrid
-        photos={photos}
-        onSelect={openPhoto}
-        selectionMode={selectionMode}
-        selectedIds={selectedIds}
-        onToggleSelect={toggleSelect}
-        onEnterSelection={enterSelection}
-      />
+      <UploaderFilter disabled={selectionMode} />
+
+      {loading ? (
+        <p role="status" className="px-8 py-20 text-center text-lg text-chalk-dim">
+          Loading photos…
+        </p>
+      ) : (
+        // When the photos didn't load, the line above says so; "nothing here"
+        // would be wrong.
+        (photos.length > 0 || !loadError) && (
+          <PhotoGrid
+            photos={photos}
+            emptyText={
+              filter === null
+                ? "Nothing here yet. Add the first photo with the button above."
+                : `Nothing here from ${filter || "anyone without a name"} any more.`
+            }
+            onSelect={openPhoto}
+            selectionMode={selectionMode}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
+            onEnterSelection={enterSelection}
+          />
+        )
+      )}
 
       {nextCursor && (
         <div className="flex justify-center pb-10">

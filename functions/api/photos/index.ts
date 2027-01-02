@@ -14,6 +14,7 @@ import {
   type MediaRow,
 } from "../../_lib/media";
 import { signDownloadToken } from "../../_lib/session";
+import { uploadedBy } from "../../_lib/uploaders";
 import { backfillTakenAt } from "../../_lib/takenBackfill";
 import { EXIF_HEAD_BYTES, plausibleTakenAt, readTakenAt } from "../../../shared/takenAt";
 
@@ -35,6 +36,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, data, wai
   const url = new URL(request.url);
   const limit = Math.min(MAX_LIMIT, Math.max(1, Number(url.searchParams.get("limit")) || DEFAULT_LIMIT));
   const cursorParam = url.searchParams.get("cursor");
+  const by = url.searchParams.get("by");
 
   // `status` keeps videos out of the feed until their bytes have actually
   // landed in R2 — a row is created when a multipart upload starts, which can be
@@ -51,6 +53,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env, data, wai
     // Opening the album is also what works through photos stored before it
     // sorted by capture time. After the response, never in its way.
     waitUntil(backfillTakenAt(env));
+  }
+  // Filtered here and not in the browser, which only ever holds the pages it has
+  // loaded so far: someone's photos may all be further down than that.
+  if (by !== null) {
+    const uploader = uploadedBy(by);
+    where += ` AND ${uploader.where}`;
+    params.push(...uploader.params);
   }
   params.push(limit);
 

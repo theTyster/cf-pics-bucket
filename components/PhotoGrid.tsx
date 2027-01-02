@@ -13,6 +13,7 @@ const LONG_PRESS_SLOP_PX = 10;
 
 export default function PhotoGrid({
   photos,
+  emptyText,
   onSelect,
   selectionMode,
   selectedIds,
@@ -20,6 +21,8 @@ export default function PhotoGrid({
   onEnterSelection,
 }: {
   photos: PhotoDTO[];
+  /** What to say when there is nothing to show. */
+  emptyText: string;
   onSelect: (id: string) => void;
   selectionMode: boolean;
   selectedIds: Set<string>;
@@ -77,7 +80,7 @@ export default function PhotoGrid({
   if (photos.length === 0) {
     return (
       <p className="px-8 py-20 text-center text-lg leading-relaxed text-chalk-dim">
-        Nothing here yet. Add the first photo with the button above.
+        {emptyText}
       </p>
     );
   }

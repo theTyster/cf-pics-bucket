@@ -182,9 +182,27 @@ export function logout() {
   return call<{ ok: true }>("/api/logout", { method: "POST" });
 }
 
-export function listPhotos(cursor?: string | null) {
-  const qs = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-  return call<{ photos: PhotoDTO[]; nextCursor: string | null }>(`/api/photos${qs}`);
+// Whose photos to show: a name, NO_NAME for what was added without one, or null
+// for everyone's.
+export type UploaderFilter = string | null;
+export const NO_NAME = "";
+
+export function listPhotos(options: { by: UploaderFilter; cursor?: string }) {
+  const query = new URLSearchParams();
+  if (options.by !== null) query.set("by", options.by);
+  if (options.cursor) query.set("cursor", options.cursor);
+  const qs = query.toString();
+  return call<{ photos: PhotoDTO[]; nextCursor: string | null }>(`/api/photos${qs ? `?${qs}` : ""}`);
+}
+
+// Someone with something in the album; the name is null for items without one.
+export interface Uploader {
+  name: string | null;
+  items: number;
+}
+
+export function listUploaders() {
+  return call<{ uploaders: Uploader[] }>("/api/uploaders");
 }
 
 export function uploadPhoto(

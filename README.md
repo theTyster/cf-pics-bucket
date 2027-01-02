@@ -120,6 +120,14 @@ The admin keeps that list on the "Who are you?" screen; names live in the
 every device. This is convenience between people who trust each other, not
 security: anyone with the album password can pick any name.
 
+"Added by", above the photos, shows one person's photos and videos, or
+everyone's. It goes by the name shown with each item (`photos.uploader_name`),
+so it also covers someone taken off the list, and items without a name come
+under "No name given". The filtering happens in the database
+(`GET /api/photos?by=<name>`, with `GET /api/uploaders` for the list), because
+the browser only holds the pages it has loaded so far. The slideshow and its
+picks are the whole album's and are not affected.
+
 The admin can also open a photo and tap "Use as the link preview". A small copy
 of that photo is then served at `/preview.jpg` **without the password**, so chat
 apps can show it when the link is shared. Nothing else in the album is public.

@@ -119,6 +119,32 @@ export async function addHeavyPhotoWithoutDisplayCopy(page: Page): Promise<strin
   return photo.id;
 }
 
+/** As the admin: put a name on the list of people, without the screen for it. */
+export async function addPerson(page: Page, name: string): Promise<string> {
+  const response = await page.request.post("/api/people", { data: { name } });
+  expect(response.ok(), "the name was added").toBe(true);
+  return ((await response.json()) as { person: { id: string } }).person.id;
+}
+
+/** Store small photos as one person (or as a guest, with null), straight through the API. */
+export async function storePhotosAs(page: Page, personId: string | null, count: number): Promise<string[]> {
+  expect((await page.request.post("/api/session", { data: { personId } })).ok()).toBe(true);
+  const ids: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const response = await page.request.post("/api/photos", {
+      multipart: {
+        original: { name: "original", mimeType: "image/png", buffer: testPng() },
+        thumb: { name: "thumb.jpg", mimeType: "image/png", buffer: testPng() },
+        width: "96",
+        height: "72",
+      },
+    });
+    expect(response.ok(), "the photo was stored").toBe(true);
+    ids.push(((await response.json()) as { photo: { id: string } }).photo.id);
+  }
+  return ids;
+}
+
 /** The picture the open viewer is showing right now. */
 export function shownPicture(page: Page): Locator {
   return page.locator(".yarl__slide_current .yarl__slide_image").first();
@@ -150,6 +176,19 @@ export async function addSlideshow(page: Page, slideCount: number): Promise<void
     buffer: testPng(160, 90),
   }));
   await page.locator('[data-testid="slide-pictures"]').setInputFiles(pictures);
+}
+
+/**
+ * Scrolls a tile to just under the pinned header, the way a thumb would. On the
+ * smallest phone the header and the selection bar leave a gap hardly taller than
+ * a tile, and Playwright's own scrolling knows nothing of either, so it can keep
+ * putting the tile behind one or the other.
+ */
+export async function scrollBelowHeader(tile: Locator): Promise<void> {
+  await tile.evaluate((element) => {
+    const header = document.querySelector("header")?.getBoundingClientRect();
+    window.scrollBy(0, element.getBoundingClientRect().top - (header?.bottom ?? 0) - 8);
+  });
 }
 
 /** The page never scrolls sideways: nothing is wider than the screen. */
